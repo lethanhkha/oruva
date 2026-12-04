@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDaysToDateString,
   calculateSmartStreak,
+  computeHeatmapLevel,
   getIsoWeekday,
   getWeekDateStrings,
   isValidDateString,
@@ -79,5 +80,44 @@ describe('Date & Smart Streak Engine (@oruva/shared)', () => {
       '2026-12-05',
     );
     expect(nextDay).toEqual({ current: 0, longest: 2 });
+  });
+
+  it('handles empty logs, incomplete logs, future logs, and tracks historical longest streak', () => {
+    expect(calculateSmartStreak([1, 2, 3, 4, 5], [], '2026-12-04')).toEqual({
+      current: 0,
+      longest: 0,
+    });
+
+    const mixed = calculateSmartStreak(
+      [1, 2, 3, 4, 5, 6, 7],
+      [
+        { logDate: '2026-11-20', completed: true },
+        { logDate: '2026-11-21', completed: true },
+        { logDate: '2026-11-22', completed: true },
+        { logDate: '2026-11-23', completed: true },
+        // Gap on 2026-11-24
+        { logDate: '2026-11-24', completed: false },
+        { logDate: '2026-12-03', completed: true },
+        { logDate: '2026-12-04', completed: true },
+        // Future log beyond referenceDate should be ignored
+        { logDate: '2026-12-05', completed: true },
+      ],
+      '2026-12-04',
+    );
+    expect(mixed).toEqual({ current: 2, longest: 4 });
+  });
+
+  it('maps completion percentages to 5-level heatmap scale accurately', () => {
+    expect(computeHeatmapLevel(0)).toBe(0);
+    expect(computeHeatmapLevel(-5)).toBe(0);
+    expect(computeHeatmapLevel(1)).toBe(1);
+    expect(computeHeatmapLevel(25)).toBe(1);
+    expect(computeHeatmapLevel(26)).toBe(2);
+    expect(computeHeatmapLevel(50)).toBe(2);
+    expect(computeHeatmapLevel(51)).toBe(3);
+    expect(computeHeatmapLevel(75)).toBe(3);
+    expect(computeHeatmapLevel(76)).toBe(4);
+    expect(computeHeatmapLevel(100)).toBe(4);
+    expect(computeHeatmapLevel(130)).toBe(4);
   });
 });

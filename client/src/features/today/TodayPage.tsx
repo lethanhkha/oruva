@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
+  ArrowUpRight,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
@@ -20,12 +22,15 @@ import {
 } from '@oruva/shared';
 import { useAuthUser } from '@/api/auth';
 import { useToday, useUpsertHabitLog } from '@/api/habits';
+import { useStatsOverview } from '@/api/stats';
+import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
 import { QuickTemplateChips } from '@/components/habits/QuickTemplateChips';
 import { TodayHabitCard } from '@/components/habits/TodayHabitCard';
 import { Button, Card, Skeleton, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import {
   formatVietnameseFullDate,
+  formatViShortDate,
   getGreetingByHour,
   WEEKDAY_OPTIONS,
 } from '@/lib/habitVisuals';
@@ -85,6 +90,27 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
   const [showOtherHabits, setShowOtherHabits] = useState(false);
 
   const todayQuery = useToday(selectedDate);
+  const miniStatsQuery = useStatsOverview('week', 2);
+
+  const miniHeatmapCells = useMemo<HeatmapCellItem[]>(() => {
+    const raw = miniStatsQuery.data?.heatmap ?? [];
+    // Take the latest 8 full weeks (56 days, Monday-aligned from start of heatmap)
+    const remainder = raw.length % 7;
+    const totalFullCols = Math.floor(raw.length / 7);
+    const keepCols = Math.min(8, totalFullCols + (remainder > 0 ? 1 : 0));
+    const startIdx = Math.max(0, raw.length - (keepCols * 7 - (remainder > 0 ? 7 - remainder : 0)));
+    return raw.slice(startIdx).map((day) => ({
+      date: day.date,
+      level: day.level,
+      tooltipTitle: formatViShortDate(day.date),
+      tooltipDetail:
+        day.scheduledCount > 0
+          ? `${day.completedCount}/${day.scheduledCount} thói quen (${day.percentage}%)`
+          : day.completedCount > 0
+            ? `Thưởng +${day.completedCount} thói quen ngày nghỉ`
+            : 'Không có lịch cố định',
+    }));
+  }, [miniStatsQuery.data]);
 
   const upsertLog = useUpsertHabitLog({
     onRollbackError: (error, variables) => {
@@ -515,6 +541,34 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
               Ngày nghỉ theo lịch lặp sẽ không làm gãy chuỗi; làm thêm vào ngày nghỉ được thưởng +1
               ngày.
             </p>
+          </Card>
+
+          {/* Mini Heatmap 8 tuần */}
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-text-primary">Nhịp 8 tuần gần nhất</h2>
+              <Link
+                to="/insights"
+                className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
+              >
+                <span>Thống kê</span>
+                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              </Link>
+            </div>
+
+            {miniStatsQuery.isPending && !miniStatsQuery.data ? (
+              <Skeleton className="h-32 w-full rounded-xl" />
+            ) : miniStatsQuery.isError ? (
+              <p className="text-xs text-text-muted">Không thể tải bản đồ nhiệt thu gọn.</p>
+            ) : (
+              <HeatmapGrid
+                cells={miniHeatmapCells}
+                compact
+                showMonthLabels={false}
+                showLegend
+                ariaLabel="Bản đồ nhiệt thu gọn 8 tuần gần nhất"
+              />
+            )}
           </Card>
         </aside>
       </div>

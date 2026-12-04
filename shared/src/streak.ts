@@ -98,3 +98,17 @@ export function calculateSmartStreak(
     longest: Math.max(longest, current),
   };
 }
+
+export type HeatmapLevel = 0 | 1 | 2 | 3 | 4;
+
+/**
+ * Map a completion percentage (0..100+) to Oruva's 5-level heatmap scale (DESIGN.md 2.2):
+ * 0: 0% | 1: 1–25% | 2: 26–50% | 3: 51–75% | 4: 76–100%+
+ */
+export function computeHeatmapLevel(percentage: number): HeatmapLevel {
+  if (!Number.isFinite(percentage) || percentage <= 0) return 0;
+  if (percentage <= 25) return 1;
+  if (percentage <= 50) return 2;
+  if (percentage <= 75) return 3;
+  return 4;
+}

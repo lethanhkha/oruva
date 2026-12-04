@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   Archive,
   ArchiveRestore,
+  BarChart3,
   CalendarDays,
   Flame,
   Pencil,
@@ -253,9 +255,12 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
                     </span>
 
                     <div className="min-w-0">
-                      <h2 className="truncate text-base font-semibold text-text-primary">
+                      <Link
+                        to={`/habits/${habit.id}`}
+                        className="block truncate text-base font-semibold text-text-primary transition-colors hover:text-accent"
+                      >
                         {habit.name}
-                      </h2>
+                      </Link>
                       {habit.description && (
                         <p className="mt-0.5 line-clamp-2 text-xs text-text-secondary">
                           {habit.description}
@@ -283,9 +288,13 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
                 </div>
 
                 <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-3">
-                  <span className="font-stat text-xs text-text-muted">
-                    Kỷ lục: {habit.streak.longest} ngày
-                  </span>
+                  <Link
+                    to={`/habits/${habit.id}`}
+                    className="font-stat inline-flex items-center gap-1.5 text-xs text-text-muted transition-colors hover:text-accent"
+                  >
+                    <BarChart3 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Kỷ lục: {habit.streak.longest} ngày</span>
+                  </Link>
 
                   <div className="flex items-center gap-1">
                     {tab === 'active' ? (

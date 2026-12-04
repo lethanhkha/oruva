@@ -105,6 +105,11 @@ export function formatScheduleLabel(days: number[]): string {
     .join(', ');
 }
 
+export function formatViShortDate(dateStr: string): string {
+  const [year, month, day] = dateStr.split('-');
+  return `${day}/${month}/${year}`;
+}
+
 export function formatViNumber(value: number): string {
   return new Intl.NumberFormat('vi-VN', {
     maximumFractionDigits: 2,

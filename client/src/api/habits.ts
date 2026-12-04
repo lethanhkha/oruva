@@ -8,6 +8,7 @@ import type {
   UpsertLogResponseDto,
 } from '@oruva/shared';
 import { ApiError, apiFetch } from './http';
+import { STATS_QUERY_KEY } from './stats';
 
 export const HABITS_QUERY_KEY = ['habits'] as const;
 export const TODAY_QUERY_KEY = ['today'] as const;
@@ -52,6 +53,7 @@ export function useCreateHabit() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 }
@@ -68,6 +70,7 @@ export function useUpdateHabit() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 }
@@ -84,6 +87,7 @@ export function useArchiveHabit() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 }
@@ -99,6 +103,7 @@ export function useDeleteHabit() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 }
@@ -252,6 +257,7 @@ export function useUpsertHabitLog(options?: {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 }

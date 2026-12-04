@@ -1,0 +1,420 @@
+import crypto from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import type {
+  HabitStatsResponseDto,
+  HabitWithStreakDto,
+  StatsOverviewResponseDto,
+} from '@oruva/shared';
+import { createApp } from '../app.js';
+import type {
+  AuthRepository,
+  StoredSession,
+  StoredUser,
+} from '../repositories/authRepository.js';
+import type {
+  HabitRepository,
+  StoredHabit,
+  StoredHabitLog,
+} from '../repositories/habitRepository.js';
+import { createAuthService } from '../services/authService.js';
+import { createHabitService } from '../services/habitService.js';
+import { createStatsService } from '../services/statsService.js';
+
+function createInMemoryAuthRepository(): AuthRepository {
+  const users = new Map<string, StoredUser>();
+  const sessions = new Map<string, StoredSession>();
+
+  return {
+    async findUserByEmail(email) {
+      for (const user of users.values()) {
+        if (user.email === email) return user;
+      }
+      return null;
+    },
+    async findUserById(id) {
+      return users.get(id) ?? null;
+    },
+    async createUser(input) {
+      const now = new Date();
+      const user: StoredUser = {
+        id: crypto.randomUUID(),
+        email: input.email,
+        passwordHash: input.passwordHash,
+        displayName: input.displayName,
+        timezone: input.timezone,
+        themePreference: 'system',
+        createdAt: now,
+        updatedAt: now,
+      };
+      users.set(user.id, user);
+      return user;
+    },
+    async updateUserProfile(userId, input) {
+      const user = users.get(userId);
+      if (!user) return null;
+      const updated = {
+        ...user,
+        displayName: input.displayName ?? user.displayName,
+        timezone: input.timezone ?? user.timezone,
+        themePreference: input.themePreference ?? user.themePreference,
+        updatedAt: new Date(),
+      };
+      users.set(userId, updated);
+      return updated;
+    },
+    async updateUserPassword(userId, passwordHash) {
+      const user = users.get(userId);
+      if (!user) return;
+      users.set(userId, { ...user, passwordHash, updatedAt: new Date() });
+    },
+    async createSession(input) {
+      const session: StoredSession = {
+        id: crypto.randomUUID(),
+        userId: input.userId,
+        tokenHash: input.tokenHash,
+        userAgent: input.userAgent,
+        expiresAt: input.expiresAt,
+        createdAt: new Date(),
+      };
+      sessions.set(session.tokenHash, session);
+      return session;
+    },
+    async findSessionWithUserByTokenHash(tokenHash) {
+      const session = sessions.get(tokenHash);
+      if (!session) return null;
+      const user = users.get(session.userId);
+      if (!user) return null;
+      return { session, user };
+    },
+    async deleteSessionByTokenHash(tokenHash) {
+      sessions.delete(tokenHash);
+    },
+    async deleteOtherSessionsForUser(userId, keepSessionId) {
+      for (const [hash, session] of sessions.entries()) {
+        if (session.userId === userId && session.id !== keepSessionId) {
+          sessions.delete(hash);
+        }
+      }
+    },
+  };
+}
+
+function createInMemoryHabitRepository(): HabitRepository {
+  const habitsMap = new Map<string, StoredHabit>();
+  const logsMap = new Map<string, StoredHabitLog>();
+
+  return {
+    async listHabitsByUser(userId, archived) {
+      return Array.from(habitsMap.values())
+        .filter((h) => h.userId === userId && h.isArchived === archived)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.getTime() - b.createdAt.getTime());
+    },
+    async findHabitByIdForUser(userId, habitId) {
+      const habit = habitsMap.get(habitId);
+      if (!habit || habit.userId !== userId) return null;
+      return habit;
+    },
+    async createHabit(input) {
+      const now = new Date();
+      const habit: StoredHabit = {
+        id: crypto.randomUUID(),
+        userId: input.userId,
+        name: input.name,
+        description: input.description,
+        type: input.type,
+        targetValue: input.targetValue,
+        unit: input.unit,
+        stepValue: input.stepValue,
+        scheduleDays: [...input.scheduleDays],
+        colorToken: input.colorToken,
+        iconName: input.iconName,
+        sortOrder: 0,
+        isArchived: false,
+        archivedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      habitsMap.set(habit.id, habit);
+      return habit;
+    },
+    async updateHabit(userId, habitId, input) {
+      const existing = habitsMap.get(habitId);
+      if (!existing || existing.userId !== userId) return null;
+      const updated: StoredHabit = {
+        ...existing,
+        name: input.name ?? existing.name,
+        description: input.description !== undefined ? input.description : existing.description,
+        targetValue: input.targetValue ?? existing.targetValue,
+        unit: input.unit !== undefined ? input.unit : existing.unit,
+        stepValue: input.stepValue ?? existing.stepValue,
+        scheduleDays: input.scheduleDays ? [...input.scheduleDays] : existing.scheduleDays,
+        colorToken: input.colorToken ?? existing.colorToken,
+        iconName: input.iconName ?? existing.iconName,
+        sortOrder: input.sortOrder ?? existing.sortOrder,
+        updatedAt: new Date(),
+      };
+      habitsMap.set(habitId, updated);
+      return updated;
+    },
+    async setHabitArchived(userId, habitId, archived) {
+      const existing = habitsMap.get(habitId);
+      if (!existing || existing.userId !== userId) return null;
+      const updated: StoredHabit = {
+        ...existing,
+        isArchived: archived,
+        archivedAt: archived ? new Date() : null,
+        updatedAt: new Date(),
+      };
+      habitsMap.set(habitId, updated);
+      return updated;
+    },
+    async deleteHabit(userId, habitId) {
+      const existing = habitsMap.get(habitId);
+      if (!existing || existing.userId !== userId) return false;
+      habitsMap.delete(habitId);
+      for (const [key, log] of logsMap.entries()) {
+        if (log.habitId === habitId) logsMap.delete(key);
+      }
+      return true;
+    },
+    async findLogsByHabitIds(userId, habitIds) {
+      const set = new Set(habitIds);
+      return Array.from(logsMap.values()).filter(
+        (log) => log.userId === userId && set.has(log.habitId),
+      );
+    },
+    async findLogsByHabitId(userId, habitId) {
+      return Array.from(logsMap.values()).filter(
+        (log) => log.userId === userId && log.habitId === habitId,
+      );
+    },
+    async findLogByHabitAndDate(userId, habitId, logDate) {
+      const log = logsMap.get(`${habitId}:${logDate}`);
+      if (!log || log.userId !== userId) return null;
+      return log;
+    },
+    async upsertHabitLog(input) {
+      const key = `${input.habitId}:${input.logDate}`;
+      const existing = logsMap.get(key);
+      const now = new Date();
+      const log: StoredHabitLog = {
+        id: existing?.id ?? crypto.randomUUID(),
+        habitId: input.habitId,
+        userId: input.userId,
+        logDate: input.logDate,
+        value: input.value,
+        targetSnapshot: input.targetSnapshot,
+        completed: input.completed,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      };
+      logsMap.set(key, log);
+      return log;
+    },
+  };
+}
+
+function extractCookieHeader(response: Response): string {
+  const setCookie = response.headers.get('set-cookie');
+  if (!setCookie) return '';
+  return setCookie.split(';')[0] ?? '';
+}
+
+function createTestContext(fixedIsoDate = '2026-12-04T09:00:00+07:00') {
+  const now = () => new Date(fixedIsoDate);
+  const authRepo = createInMemoryAuthRepository();
+  const habitRepo = createInMemoryHabitRepository();
+  const authService = createAuthService({ repo: authRepo, bcryptRounds: 4 });
+  const habitService = createHabitService({ repo: habitRepo, now });
+  const statsService = createStatsService({ repo: habitRepo, now });
+  const app = createApp({
+    auth: { authService, cookieName: 'oruva_session' },
+    habitService,
+    statsService,
+  });
+
+  async function registerUser(email: string, displayName: string) {
+    const res = await app.request('/api/v1/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        password: 'password123',
+        displayName,
+        timezone: 'Asia/Ho_Chi_Minh',
+      }),
+    });
+    expect(res.status).toBe(201);
+    return extractCookieHeader(res);
+  }
+
+  return { app, registerUser };
+}
+
+describe('Stats & Heatmap API (/api/v1/stats)', () => {
+  it('TC-19: returns accurate weekly & monthly overview KPIs, series, heatmap, and top habits', async () => {
+    // 2026-12-04 is Friday (week Mon 2026-11-30 .. Sun 2026-12-06)
+    const { app, registerUser } = createTestContext('2026-12-04T10:00:00+07:00');
+    const cookie = await registerUser('stats@oruva.vn', 'Minh Anh');
+
+    const h1Res = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Thiền 10 phút',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+        colorToken: 'emerald',
+        iconName: 'brain',
+      }),
+    });
+    const h1 = ((await h1Res.json()) as { habit: HabitWithStreakDto }).habit;
+
+    const h2Res = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Uống đủ nước',
+        type: 'measurable',
+        targetValue: 2000,
+        unit: 'ml',
+        stepValue: 250,
+        scheduleDays: [1, 2, 3, 4, 5],
+        colorToken: 'sky',
+        iconName: 'droplets',
+      }),
+    });
+    const h2 = ((await h2Res.json()) as { habit: HabitWithStreakDto }).habit;
+
+    // Check-in logs:
+    // Mon 2026-11-30: both done (100% -> perfect day)
+    // Tue 2026-12-01: h1 done, h2 partial 1000ml (50%)
+    // Wed 2026-12-02: both done (100% -> perfect day)
+    // Thu 2026-12-03: h1 done (50%)
+    // Fri 2026-12-04: both done (100% -> perfect day)
+    const checkins = [
+      { habitId: h1.id, date: '2026-11-30', value: 1 },
+      { habitId: h2.id, date: '2026-11-30', value: 2000 },
+      { habitId: h1.id, date: '2026-12-01', value: 1 },
+      { habitId: h2.id, date: '2026-12-01', value: 1000 },
+      { habitId: h1.id, date: '2026-12-02', value: 1 },
+      { habitId: h2.id, date: '2026-12-02', value: 2000 },
+      { habitId: h1.id, date: '2026-12-03', value: 1 },
+      { habitId: h1.id, date: '2026-12-04', value: 1 },
+      { habitId: h2.id, date: '2026-12-04', value: 2250 },
+    ];
+
+    for (const c of checkins) {
+      const res = await app.request(`/api/v1/habits/${c.habitId}/logs/${c.date}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ value: c.value }),
+      });
+      expect(res.status).toBe(200);
+    }
+
+    // Weekly overview
+    const weekRes = await app.request('/api/v1/stats/overview?range=week&months=2', {
+      headers: { Cookie: cookie },
+    });
+    expect(weekRes.status).toBe(200);
+    const weekData = (await weekRes.json()) as StatsOverviewResponseDto;
+
+    expect(weekData.range).toBe('week');
+    expect(weekData.todayDate).toBe('2026-12-04');
+    // 5 days elapsed (Mon..Fri) * 2 habits = 10 scheduled, 8 completed -> 80%
+    expect(weekData.summary.completionRate).toBe(80);
+    expect(weekData.summary.perfectDays).toBe(3);
+    expect(weekData.summary.longestStreak).toBe(5);
+    expect(weekData.summary.activeHabitsCount).toBe(2);
+    expect(weekData.dailySeries).toHaveLength(7);
+    expect(weekData.dailySeries[0]!.percentage).toBe(100); // Mon
+    expect(weekData.dailySeries[1]!.percentage).toBe(50); // Tue
+    expect(weekData.dailySeries[4]!.percentage).toBe(100); // Fri
+
+    // Heatmap ends on todayDate and has valid 5-level mapping
+    const todayCell = weekData.heatmap[weekData.heatmap.length - 1]!;
+    expect(todayCell.date).toBe('2026-12-04');
+    expect(todayCell.percentage).toBe(100);
+    expect(todayCell.level).toBe(4);
+
+    // Top habits ranked: h1 (100%) before h2 (60%)
+    expect(weekData.topHabits[0]!.id).toBe(h1.id);
+    expect(weekData.topHabits[0]!.completionRate).toBe(100);
+    expect(weekData.topHabits[1]!.id).toBe(h2.id);
+    expect(weekData.topHabits[1]!.completionRate).toBe(60);
+
+    // Monthly overview
+    const monthRes = await app.request('/api/v1/stats/overview?range=month&months=6', {
+      headers: { Cookie: cookie },
+    });
+    expect(monthRes.status).toBe(200);
+    const monthData = (await monthRes.json()) as StatsOverviewResponseDto;
+    expect(monthData.range).toBe('month');
+    expect(monthData.dailySeries.length).toBeGreaterThanOrEqual(4);
+    expect(monthData.heatmap.length).toBeGreaterThanOrEqual(180);
+  });
+
+  it('TC-20: returns habit detail stats and enforces user isolation (404 for other user)', async () => {
+    const { app, registerUser } = createTestContext('2026-12-04T10:00:00+07:00');
+    const cookieA = await registerUser('usera@oruva.vn', 'User A');
+    const cookieB = await registerUser('userb@oruva.vn', 'User B');
+
+    const createRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+      body: JSON.stringify({
+        name: 'Đọc sách',
+        type: 'measurable',
+        targetValue: 20,
+        unit: 'trang',
+        stepValue: 5,
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+        colorToken: 'indigo',
+        iconName: 'book-open',
+      }),
+    });
+    const habit = ((await createRes.json()) as { habit: HabitWithStreakDto }).habit;
+
+    // 2026-12-02: 10/20 (50% -> level 2), 2026-12-03: 20/20 (100% -> level 4), 2026-12-04: 25/20 (100% -> level 4)
+    for (const [date, value] of [
+      ['2026-12-02', 10],
+      ['2026-12-03', 20],
+      ['2026-12-04', 25],
+    ] as const) {
+      await app.request(`/api/v1/habits/${habit.id}/logs/${date}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+        body: JSON.stringify({ value }),
+      });
+    }
+
+    const detailRes = await app.request(`/api/v1/stats/habits/${habit.id}?months=3`, {
+      headers: { Cookie: cookieA },
+    });
+    expect(detailRes.status).toBe(200);
+    const detail = (await detailRes.json()) as HabitStatsResponseDto;
+
+    expect(detail.habit.id).toBe(habit.id);
+    expect(detail.streak).toEqual({ current: 2, longest: 2 });
+    expect(detail.totalCompletedDays).toBe(2);
+    expect(detail.scheduledDays30d).toBe(30);
+    expect(detail.completedDays30d).toBe(2);
+    expect(detail.completionRate30d).toBe(7); // Math.round(2/30 * 100)
+
+    const partialCell = detail.heatmap.find((d) => d.date === '2026-12-02');
+    expect(partialCell?.percentage).toBe(50);
+    expect(partialCell?.level).toBe(2);
+    expect(partialCell?.completed).toBe(false);
+
+    // User B cannot access User A's habit stats
+    const forbiddenRes = await app.request(`/api/v1/stats/habits/${habit.id}`, {
+      headers: { Cookie: cookieB },
+    });
+    expect(forbiddenRes.status).toBe(404);
+
+    // Unauthenticated request gets 401
+    const unauthRes = await app.request('/api/v1/stats/overview');
+    expect(unauthRes.status).toBe(401);
+  });
+});

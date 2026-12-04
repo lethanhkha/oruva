@@ -10,8 +10,9 @@ import { ToastProvider } from '@/components/ui';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { GuestRoute, ProtectedRoute } from '@/features/auth/RouteGuards';
-import { SectionPlaceholder } from '@/features/common/SectionPlaceholder';
+import { HabitDetailPage } from '@/features/habits/HabitDetailPage';
 import { HabitsPage } from '@/features/habits/HabitsPage';
+import { InsightsPage } from '@/features/insights/InsightsPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { TodayPage } from '@/features/today/TodayPage';
 import { ThemeProvider } from '@/hooks/useTheme';
@@ -84,16 +85,7 @@ export function App() {
                               />
                             }
                           />
-                          <Route
-                            path="/insights"
-                            element={
-                              <SectionPlaceholder
-                                sliceLabel="Slice 4 · Smart Streak & Heatmap"
-                                title="Thống kê & Heatmap"
-                                description="Màn hình biểu đồ tỷ lệ hoàn thành tuần/tháng, KPI tabular-nums và lịch Heatmap 5 cấp độ màu sẽ được triển khai ở Slice 4."
-                              />
-                            }
-                          />
+                          <Route path="/insights" element={<InsightsPage />} />
                           <Route
                             path="/habits"
                             element={
@@ -102,6 +94,10 @@ export function App() {
                                 onEditHabit={openEditModal}
                               />
                             }
+                          />
+                          <Route
+                            path="/habits/:id"
+                            element={<HabitDetailPage onEditHabit={openEditModal} />}
                           />
                           <Route path="/settings" element={<SettingsPage />} />
                           <Route path="*" element={<Navigate to="/" replace />} />

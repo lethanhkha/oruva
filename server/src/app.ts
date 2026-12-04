@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 import { getEnv } from './config/env.js';
@@ -5,14 +9,20 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { createAuthRoutes, type AuthRouteDeps } from './routes/auth.js';
 import { createHabitRoutes } from './routes/habits.js';
 import { createHealthRoute, type HealthDeps } from './routes/health.js';
+import { createStatsRoutes } from './routes/stats.js';
 import { createTodayRoutes } from './routes/today.js';
 import { createAuthService } from './services/authService.js';
 import { createHabitService, type HabitService } from './services/habitService.js';
+import { createStatsService, type StatsService } from './services/statsService.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export type AppDeps = {
   health?: HealthDeps;
   auth?: AuthRouteDeps;
   habitService?: HabitService;
+  statsService?: StatsService;
+  staticDir?: string | false;
 };
 
 export function createApp(deps: AppDeps = {}) {
@@ -23,6 +33,7 @@ export function createApp(deps: AppDeps = {}) {
     deps.auth?.authService ?? createAuthService({ sessionTtlDays: env.SESSION_TTL_DAYS });
   const cookieName = deps.auth?.cookieName ?? env.SESSION_COOKIE_NAME;
   const habitService = deps.habitService ?? createHabitService();
+  const statsService = deps.statsService ?? createStatsService();
 
   app.use('*', secureHeaders());
   app.onError(errorHandler);
@@ -52,6 +63,84 @@ export function createApp(deps: AppDeps = {}) {
       habitService,
     }),
   );
+  app.route(
+    '/api/v1/stats',
+    createStatsRoutes({
+      authService,
+      cookieName,
+      statsService,
+    }),
+  );
+
+  // Static assets & SPA fallback when client build exists (production single-container)
+  const resolvedStaticDir =
+    deps.staticDir === false
+      ? null
+      : (deps.staticDir ??
+        process.env.CLIENT_DIST_DIR ??
+        path.resolve(__dirname, '../../client/dist'));
+
+  const indexHtmlPath = resolvedStaticDir ? path.join(resolvedStaticDir, 'index.html') : null;
+  const hasClientBuild =
+    env.NODE_ENV !== 'test' && Boolean(indexHtmlPath && fs.existsSync(indexHtmlPath));
+
+  if (hasClientBuild && resolvedStaticDir && indexHtmlPath) {
+    const relativeRoot = path.relative(process.cwd(), resolvedStaticDir) || '.';
+    const indexHtmlContent = fs.readFileSync(indexHtmlPath, 'utf-8');
+
+    app.use('/assets/*', async (c, next) => {
+      await next();
+      if (c.res.status === 200) {
+        c.header('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    });
+
+    app.use('/icons/*', async (c, next) => {
+      await next();
+      if (c.res.status === 200) {
+        c.header('Cache-Control', 'public, max-age=86400');
+      }
+    });
+
+    app.use('/manifest.webmanifest', async (c, next) => {
+      await next();
+      if (c.res.status === 200) {
+        c.header('Content-Type', 'application/manifest+json; charset=utf-8');
+        c.header('Cache-Control', 'public, max-age=86400');
+      }
+    });
+
+    app.use('/sw.js', async (c, next) => {
+      await next();
+      if (c.res.status === 200) {
+        c.header('Cache-Control', 'no-cache');
+      }
+    });
+
+    app.use('/', async (c, next) => {
+      await next();
+      if (c.res.status === 200) {
+        c.header('Cache-Control', 'no-cache');
+      }
+    });
+
+    app.use('/index.html', async (c, next) => {
+      await next();
+      if (c.res.status === 200) {
+        c.header('Cache-Control', 'no-cache');
+      }
+    });
+
+    app.use('/*', serveStatic({ root: relativeRoot }));
+
+    app.get('*', (c, next) => {
+      if (c.req.path.startsWith('/api/')) {
+        return next();
+      }
+      c.header('Cache-Control', 'no-cache');
+      return c.html(indexHtmlContent, 200);
+    });
+  }
 
   app.notFound((c) => {
     if (c.req.path.startsWith('/api/')) {
