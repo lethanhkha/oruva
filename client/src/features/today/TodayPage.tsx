@@ -26,7 +26,7 @@ import { useStatsOverview } from '@/api/stats';
 import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
 import { QuickTemplateChips } from '@/components/habits/QuickTemplateChips';
 import { TodayHabitCard } from '@/components/habits/TodayHabitCard';
-import { Button, Card, Skeleton, useToast } from '@/components/ui';
+import { Button, Card, Skeleton, Tooltip, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import {
   formatVietnameseFullDate,
@@ -178,15 +178,21 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
   const strokeDashoffset = RING_CIRCUMFERENCE * (1 - summary.percentage / 100);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-text-secondary">
-            {formatVietnameseFullDate(selectedDate)}
+          <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-text-secondary">
+            <span>{formatVietnameseFullDate(selectedDate)}</span>
             {!isViewingToday && (
-              <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
-                Check-in bù
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">
+                <span>Đang xem ngày trước</span>
+                <Tooltip
+                  side="bottom"
+                  align="start"
+                  ariaLabel="Giải thích đánh dấu ngày trước"
+                  content="Bạn có thể đánh dấu bổ sung cho các ngày đã qua mà không làm ảnh hưởng đến tiến độ hôm nay."
+                />
               </span>
             )}
           </p>
@@ -278,8 +284,8 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
         </button>
       </div>
 
-      {/* Main 2-column Desktop layout (minmax(0, 1fr) + 340px) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {/* Main 2-column Desktop layout (minmax(0, 1fr) + 350–380px sticky right panel) */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_380px]">
         {/* Left column: Habit check-in list */}
         <section aria-label="Danh sách thói quen trong ngày" className="space-y-5">
           {/* 1. Loading State */}
@@ -392,7 +398,7 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
                   <h2 className="text-label-sm text-text-secondary">
                     Đã hoàn thành · {completedHabits.length}
                   </h2>
-                  <div className="space-y-2.5">
+                  <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
                     <AnimatePresence initial={false}>
                       {completedHabits.map((item) => (
                         <TodayHabitCard
@@ -447,8 +453,8 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
           )}
         </section>
 
-        {/* Right column (340px on Desktop): Daily Progress Ring + Streak Summary */}
-        <aside aria-label="Tiến độ và chuỗi ngày" className="space-y-4">
+        {/* Right column (350–380px sticky on Desktop): Daily Progress Ring + Streak Summary + Mini Heatmap */}
+        <aside aria-label="Tiến độ và chuỗi ngày" className="space-y-4 lg:sticky lg:top-6">
           <Card className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-headline-md text-text-primary">
@@ -513,10 +519,18 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
 
           <Card className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-text-primary">Nhịp chuỗi hiện tại</h2>
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-sm font-semibold text-text-primary">Nhịp chuỗi hiện tại</h2>
+                <Tooltip
+                  side="top"
+                  align="start"
+                  ariaLabel="Giải thích Chuỗi thông minh"
+                  content="Chuỗi ngày liên tiếp không bị đứt vào ngày nghỉ theo lịch. Nếu bạn làm thêm vào ngày nghỉ, chuỗi được thưởng +1 ngày!"
+                />
+              </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-streak-soft px-2.5 py-0.5 text-xs font-medium text-streak">
                 <Flame className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                Smart Streak
+                Chuỗi thông minh
               </span>
             </div>
 
@@ -546,7 +560,15 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
           {/* Mini Heatmap 8 tuần */}
           <Card className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-text-primary">Nhịp 8 tuần gần nhất</h2>
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-sm font-semibold text-text-primary">Nhịp 8 tuần gần nhất</h2>
+                <Tooltip
+                  side="top"
+                  align="start"
+                  ariaLabel="Giải thích biểu đồ 8 tuần"
+                  content="Mỗi ô vuông là 1 ngày. Ô càng đậm màu nghĩa là ngày đó bạn hoàn thành càng nhiều thói quen."
+                />
+              </div>
               <Link
                 to="/insights"
                 className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent transition-colors hover:text-accent-hover"

@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CalendarCheck2,
+  CheckCircle2,
   Flame,
   Pencil,
   RefreshCw,
@@ -12,7 +13,7 @@ import {
 import type { HabitWithStreakDto } from '@oruva/shared';
 import { useHabitStats } from '@/api/stats';
 import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
-import { Button, Card, Skeleton } from '@/components/ui';
+import { Button, Card, Skeleton, Tooltip } from '@/components/ui';
 import {
   formatScheduleLabel,
   formatViNumber,
@@ -71,7 +72,7 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Back navigation */}
       <div className="flex items-center justify-between gap-3">
         <button
@@ -93,7 +94,7 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
 
       {/* 1. Loading State */}
       {detailQuery.isPending && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <Card className="flex items-center gap-4">
             <Skeleton className="h-14 w-14 rounded-2xl" />
             <div className="flex-1 space-y-2">
@@ -101,8 +102,8 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
               <Skeleton className="h-4 w-1/3" />
             </div>
           </Card>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, idx) => (
+          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
               <Card key={idx} className="space-y-2">
                 <Skeleton className="h-4 w-24" />
                 <Skeleton className="h-8 w-20" />
@@ -184,8 +185,8 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
                       </span>
                       <span className="font-stat rounded-full bg-surface-muted px-2.5 py-1 font-medium text-text-secondary">
                         {data.habit.type === 'measurable'
-                          ? `Mục tiêu: ${formatViNumber(data.habit.targetValue)}${unitSuffix} (+${formatViNumber(data.habit.stepValue)})`
-                          : 'Loại: Check-in Có / Không'}
+                          ? `Mục tiêu: ${formatViNumber(data.habit.targetValue)}${unitSuffix} (mỗi lần +${formatViNumber(data.habit.stepValue)})`
+                          : 'Loại: Đánh dấu xong'}
                       </span>
                     </div>
                   </div>
@@ -194,12 +195,17 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
             );
           })()}
 
-          {/* 3 KPI Cards */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {/* 4 Balanced KPI Cards */}
+          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             <Card className="space-y-2">
               <div className="flex items-center justify-between text-text-secondary">
-                <span className="text-xs font-semibold tracking-wide uppercase">
-                  Chuỗi hiện tại
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
+                  <span>Chuỗi hiện tại</span>
+                  <Tooltip
+                    align="start"
+                    ariaLabel="Giải thích Chuỗi hiện tại"
+                    content="Chuỗi ngày liên tiếp tính theo Chuỗi thông minh: ngày nghỉ theo lịch không làm đứt chuỗi, và hôm nay chưa bấm cũng chưa bị mất chuỗi."
+                  />
                 </span>
                 <Flame className="h-4 w-4 text-streak" strokeWidth={1.75} aria-hidden="true" />
               </div>
@@ -207,9 +213,7 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
                 {data.streak.current}{' '}
                 <span className="text-sm font-medium text-text-muted">ngày</span>
               </p>
-              <p className="text-xs text-text-muted">
-                Smart Streak không bị gãy vào ngày nghỉ theo lịch
-              </p>
+              <p className="text-xs text-text-muted">Ngày nghỉ theo lịch không làm gãy chuỗi</p>
             </Card>
 
             <Card className="space-y-2">
@@ -223,10 +227,7 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
                 {data.streak.longest}{' '}
                 <span className="text-sm font-medium text-text-muted">ngày</span>
               </p>
-              <p className="text-xs text-text-muted">
-                Tổng cộng <span className="font-stat">{data.totalCompletedDays}</span> ngày đã hoàn
-                thành
-              </p>
+              <p className="text-xs text-text-muted">Kỷ lục duy trì liên tiếp tốt nhất</p>
             </Card>
 
             <Card className="space-y-2">
@@ -247,8 +248,26 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
                 <span className="font-stat">
                   {data.completedDays30d} / {data.scheduledDays30d}
                 </span>{' '}
-                ngày có lịch trong 30 ngày qua
+                ngày có lịch gần đây
               </p>
+            </Card>
+
+            <Card className="space-y-2">
+              <div className="flex items-center justify-between text-text-secondary">
+                <span className="text-xs font-semibold tracking-wide uppercase">
+                  Tổng ngày xong
+                </span>
+                <CheckCircle2
+                  className="h-4 w-4 text-accent"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="text-stat-lg font-stat text-text-primary">
+                {data.totalCompletedDays}{' '}
+                <span className="text-sm font-medium text-text-muted">ngày</span>
+              </p>
+              <p className="text-xs text-text-muted">Tích lũy từ lúc bắt đầu theo dõi</p>
             </Card>
           </div>
 

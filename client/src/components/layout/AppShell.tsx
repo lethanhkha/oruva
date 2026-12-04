@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   BarChart3,
+  BookOpen,
   CalendarCheck2,
   ListChecks,
   Moon,
@@ -112,7 +113,22 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
           ))}
         </nav>
 
-        <div className="mt-auto border-t border-border-subtle pt-4">
+        <div className="mt-auto space-y-1.5 border-t border-border-subtle pt-3">
+          <NavLink
+            to="/guide"
+            className={({ isActive }) =>
+              cn(
+                'flex min-h-[42px] items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-colors duration-150',
+                isActive
+                  ? 'bg-accent-soft text-accent'
+                  : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary',
+              )
+            }
+          >
+            <BookOpen className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>Hướng dẫn</span>
+          </NavLink>
+
           <button
             type="button"
             onClick={handleQuickToggleTheme}
@@ -142,6 +158,20 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <NavLink
+            to="/guide"
+            aria-label="Hướng dẫn sử dụng"
+            className={({ isActive }) =>
+              cn(
+                'inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors',
+                isActive
+                  ? 'bg-accent-soft text-accent'
+                  : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary',
+              )
+            }
+          >
+            <BookOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </NavLink>
           <Button
             variant="ghost"
             size="icon"
@@ -167,7 +197,7 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
 
       {/* Main Content Area */}
       <div className="lg:pl-[240px]">
-        <main className="mx-auto w-full max-w-[1120px] px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-[1380px] px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:py-6 xl:px-10">
           {children}
         </main>
       </div>

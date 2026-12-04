@@ -16,7 +16,7 @@ import type { HabitWithStreakDto } from '@oruva/shared';
 import { useArchiveHabit, useDeleteHabit, useHabits } from '@/api/habits';
 import { ApiError } from '@/api/http';
 import { QuickTemplateChips } from '@/components/habits/QuickTemplateChips';
-import { Button, Card, Modal, Skeleton, useToast } from '@/components/ui';
+import { Button, Card, Modal, Skeleton, Tooltip, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import {
   formatScheduleLabel,
@@ -82,78 +82,92 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-5">
+      {/* Header + Inline Tabs + Create Button */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-sm font-medium text-text-secondary">Quản lý danh sách cá nhân</p>
-          <h1 className="text-headline-lg mt-0.5 text-text-primary">Thói quen của bạn</h1>
+          <h1 className="text-headline-lg text-text-primary">Thói quen của bạn</h1>
+          <p className="mt-0.5 text-sm text-text-secondary">
+            Quản lý lịch lặp, mục tiêu và xem thống kê riêng từng thói quen
+          </p>
         </div>
-        <Button variant="primary" size="md" onClick={onOpenCreateModal}>
-          <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-          <span>Tạo thói quen mới</span>
-        </Button>
-      </div>
 
-      {/* Tabs: Đang theo dõi / Đã lưu trữ */}
-      <div
-        role="tablist"
-        aria-label="Trạng thái thói quen"
-        className="inline-flex rounded-xl border border-border-subtle bg-surface p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'active'}
-          onClick={() => setTab('active')}
-          className={cn(
-            'inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors',
-            tab === 'active'
-              ? 'bg-accent text-accent-on'
-              : 'text-text-secondary hover:text-text-primary',
-          )}
-        >
-          <span>Đang theo dõi</span>
-          <span
-            className={cn(
-              'font-stat rounded-full px-2 py-0.5 text-xs',
-              tab === 'active' ? 'bg-black/15 text-accent-on' : 'bg-surface-muted text-text-muted',
-            )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Tabs: Đang theo dõi / Đã lưu trữ */}
+          <div
+            role="tablist"
+            aria-label="Trạng thái thói quen"
+            className="inline-flex rounded-xl border border-border-subtle bg-surface p-1"
           >
-            {activeQuery.data?.length ?? 0}
-          </span>
-        </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'active'}
+              onClick={() => setTab('active')}
+              className={cn(
+                'inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors',
+                tab === 'active'
+                  ? 'bg-accent text-accent-on'
+                  : 'text-text-secondary hover:text-text-primary',
+              )}
+            >
+              <span>Đang theo dõi</span>
+              <span
+                className={cn(
+                  'font-stat rounded-full px-2 py-0.5 text-xs',
+                  tab === 'active'
+                    ? 'bg-black/15 text-accent-on'
+                    : 'bg-surface-muted text-text-muted',
+                )}
+              >
+                {activeQuery.data?.length ?? 0}
+              </span>
+            </button>
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'archived'}
-          onClick={() => setTab('archived')}
-          className={cn(
-            'inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors',
-            tab === 'archived'
-              ? 'bg-accent text-accent-on'
-              : 'text-text-secondary hover:text-text-primary',
-          )}
-        >
-          <span>Đã lưu trữ</span>
-          <span
-            className={cn(
-              'font-stat rounded-full px-2 py-0.5 text-xs',
-              tab === 'archived'
-                ? 'bg-black/15 text-accent-on'
-                : 'bg-surface-muted text-text-muted',
-            )}
-          >
-            {archivedQuery.data?.length ?? 0}
-          </span>
-        </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'archived'}
+              onClick={() => setTab('archived')}
+              className={cn(
+                'inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors',
+                tab === 'archived'
+                  ? 'bg-accent text-accent-on'
+                  : 'text-text-secondary hover:text-text-primary',
+              )}
+            >
+              <span>Đã lưu trữ</span>
+              <span
+                className={cn(
+                  'font-stat rounded-full px-2 py-0.5 text-xs',
+                  tab === 'archived'
+                    ? 'bg-black/15 text-accent-on'
+                    : 'bg-surface-muted text-text-muted',
+                )}
+              >
+                {archivedQuery.data?.length ?? 0}
+              </span>
+            </button>
+          </div>
+
+          <Tooltip
+            side="bottom"
+            align="end"
+            ariaLabel="Giải thích Lưu trữ thói quen"
+            content="Lưu trữ giúp tạm ẩn thói quen khỏi màn Hôm nay nhưng giữ nguyên lịch sử và chuỗi kỷ lục. Bạn có thể khôi phục bất cứ lúc nào."
+          />
+
+          <Button variant="primary" size="md" onClick={onOpenCreateModal}>
+            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            <span>Tạo thói quen mới</span>
+          </Button>
+        </div>
       </div>
 
       {/* 1. Loading State */}
       {currentQuery.isPending && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, idx) => (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, idx) => (
             <Card key={idx} className="space-y-3">
               <div className="flex items-center gap-3">
                 <Skeleton className="h-10 w-10 rounded-xl" />
@@ -235,9 +249,9 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
         </Card>
       )}
 
-      {/* 4. Populated List */}
+      {/* 4. Populated List (3 columns on wide Desktop) */}
       {!currentQuery.isPending && !currentQuery.isError && habits.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {habits.map((habit) => {
             const colorMeta = HABIT_COLOR_META[habit.colorToken];
             const Icon = HABIT_ICON_MAP[habit.iconName].icon;
@@ -272,8 +286,8 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
                         </span>
                         <span className="font-stat rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-text-secondary">
                           {habit.type === 'measurable'
-                            ? `${formatViNumber(habit.targetValue)}${unitSuffix} (+${formatViNumber(habit.stepValue)})`
-                            : 'Có / Không'}
+                            ? `${formatViNumber(habit.targetValue)}${unitSuffix} (mỗi lần +${formatViNumber(habit.stepValue)})`
+                            : 'Đánh dấu xong'}
                         </span>
                       </div>
                     </div>

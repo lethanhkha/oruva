@@ -63,7 +63,6 @@ export function HeatmapGrid({
       if (!firstValid) return;
       const monthKey = firstValid.date.slice(0, 7);
       if (monthKey !== lastMonth) {
-        // Avoid overlapping adjacent labels
         const prev = markers[markers.length - 1];
         if (!prev || colIndex - prev.colIndex >= 3) {
           markers.push({ colIndex, label: getMonthShortLabel(firstValid.date) });
@@ -74,15 +73,14 @@ export function HeatmapGrid({
     return markers;
   }, [weeks, showMonthLabels]);
 
-  const cellSizeClass = compact ? 'h-3.5 w-3.5 rounded-[4px]' : 'h-3.5 w-3.5 sm:h-4 sm:w-4 rounded-[4px]';
-  const gapClass = compact ? 'gap-1' : 'gap-1 sm:gap-1.5';
+  const colCount = Math.max(1, weeks.length);
 
   return (
     <div className="space-y-3" aria-label={ariaLabel}>
       {/* Interactive detail bar (accessible on both hover & mobile tap) */}
       <div
         aria-live="polite"
-        className="flex min-h-[28px] items-center justify-between gap-2 rounded-lg bg-surface-muted px-3 py-1 text-xs"
+        className="flex min-h-[30px] items-center justify-between gap-2 rounded-lg bg-surface-muted px-3 py-1.5 text-xs"
       >
         {activeCell ? (
           <>
@@ -98,22 +96,28 @@ export function HeatmapGrid({
         )}
       </div>
 
-      {/* Scrollable grid */}
+      {/* Responsive full-width grid (scrolls smoothly on narrow mobile, fills card cleanly on desktop) */}
       <div className="overflow-x-auto pb-1">
-        <div className="inline-flex flex-col gap-1.5">
+        <div
+          className={cn(
+            'flex w-full flex-col gap-1.5',
+            compact ? 'min-w-[240px]' : 'min-w-[640px]',
+          )}
+        >
           {/* Month labels row */}
           {showMonthLabels && (
-            <div className="flex items-center pl-7">
-              <div className={cn('relative flex', gapClass)}>
+            <div className="flex items-center gap-2">
+              <span className="w-6 shrink-0" aria-hidden="true" />
+              <div
+                className="grid flex-1 gap-1 sm:gap-1.5"
+                style={{ gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))` }}
+              >
                 {weeks.map((_, colIdx) => {
                   const marker = monthMarkers.find((m) => m.colIndex === colIdx);
                   return (
                     <div
                       key={colIdx}
-                      className={cn(
-                        'shrink-0 text-[11px] font-medium text-text-muted',
-                        compact ? 'w-3.5' : 'w-3.5 sm:w-4',
-                      )}
+                      className="overflow-visible text-[11px] font-medium text-text-muted"
                     >
                       {marker ? (
                         <span className="whitespace-nowrap">{marker.label}</span>
@@ -127,34 +131,44 @@ export function HeatmapGrid({
             </div>
           )}
 
-          <div className="flex items-start gap-2">
-            {/* Weekday labels (T2, T4, T6, CN) */}
-            {!compact && (
-              <div className={cn('flex flex-col', gapClass)} aria-hidden="true">
-                {WEEKDAY_ROW_LABELS.map((label, idx) => (
-                  <span
-                    key={idx}
-                    className="flex h-3.5 w-5 items-center text-[10px] font-medium text-text-muted sm:h-4"
-                  >
-                    {label}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Week columns */}
+          {/* Weekday labels + Responsive Week Columns */}
+          <div className="flex items-stretch gap-2">
             <div
-              className={cn('flex', gapClass)}
+              className="grid w-6 shrink-0 grid-rows-7 gap-1 sm:gap-1.5"
+              aria-hidden="true"
+            >
+              {WEEKDAY_ROW_LABELS.map((label, idx) => (
+                <span
+                  key={idx}
+                  className="flex items-center text-[10px] font-medium text-text-muted"
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+
+            <div
+              className={cn(
+                'grid flex-1',
+                compact ? 'gap-1.5' : 'gap-1 sm:gap-1.5',
+              )}
+              style={{ gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))` }}
               onMouseLeave={() => setActiveCell(null)}
             >
               {weeks.map((weekCol, colIdx) => (
-                <div key={colIdx} className={cn('flex flex-col', gapClass)}>
+                <div
+                  key={colIdx}
+                  className={cn(
+                    'grid grid-rows-7',
+                    compact ? 'gap-1.5' : 'gap-1 sm:gap-1.5',
+                  )}
+                >
                   {weekCol.map((cell, rowIdx) => {
                     if (!cell) {
                       return (
                         <span
                           key={`empty-${colIdx}-${rowIdx}`}
-                          className={cn(cellSizeClass, 'opacity-0')}
+                          className="aspect-square w-full opacity-0"
                           aria-hidden="true"
                         />
                       );
@@ -171,9 +185,10 @@ export function HeatmapGrid({
                         aria-label={`${cell.tooltipTitle}: ${cell.tooltipDetail}`}
                         style={{ backgroundColor: HEATMAP_LEVEL_VARS[cell.level] }}
                         className={cn(
-                          cellSizeClass,
-                          'cursor-pointer transition-transform duration-100 focus:outline-none',
-                          isSelected && 'scale-115 ring-2 ring-accent ring-offset-1 ring-offset-surface',
+                          'aspect-square w-full cursor-pointer transition-transform duration-100 focus:outline-none',
+                          compact ? 'rounded-[5px]' : 'rounded-[4px]',
+                          isSelected &&
+                            'scale-110 ring-2 ring-accent ring-offset-1 ring-offset-surface',
                         )}
                       />
                     );

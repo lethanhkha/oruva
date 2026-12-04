@@ -81,7 +81,7 @@ Chỉ dùng cho biểu tượng thói quen và thanh tiến độ riêng của t
 ## 4. Layout, Spacing, Shape & Elevation
 
 - **Thang khoảng cách (4px / 8px):** `4px`, `8px`, `12px`, `16px`, `24px`, `32px`.
-- **Khung trang (Max-width):** `1120px` căn giữa trên Desktop; sidebar trái rộng cố định `240px`; vùng nội dung màn Hôm nay chia 2 cột bất đối xứng (`minmax(0, 1fr)` cho danh sách thói quen + `340px` cho cột Vòng tiến độ & Mini Heatmap).
+- **Khung trang (Max-width):** `1380px` căn giữa trên Desktop; sidebar trái rộng cố định `240px`; vùng nội dung màn Hôm nay chia 2 cột bất đối xứng (`minmax(0, 1fr)` cho danh sách thói quen + `350px–380px` sticky cho cột Vòng tiến độ & Mini Heatmap).
 - **Hình khối & Bo góc (Shape Language):**
   - Thẻ lớn & Modal (`Card`): bo góc mềm mại `16px` (`rounded-2xl`).
   - Nút bấm, Input, Dải chọn ngày: bo góc gọn `10px–12px` (`rounded-xl` / `rounded-lg`).

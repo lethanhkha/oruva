@@ -15,7 +15,7 @@ import {
 import type { StatsRange } from '@oruva/shared';
 import { useStatsOverview } from '@/api/stats';
 import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
-import { Button, Card, Skeleton } from '@/components/ui';
+import { Button, Card, Skeleton, Tooltip } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatViShortDate, HABIT_COLOR_META, HABIT_ICON_MAP } from '@/lib/habitVisuals';
 
@@ -50,14 +50,14 @@ export function InsightsPage() {
         data.heatmap.some((d) => d.completedCount > 0)));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header + Segmented Range Toggle */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-text-secondary">
-            Bức tranh kỷ luật & tiến độ theo thời gian
+          <h1 className="text-headline-lg text-text-primary">Thống kê & Heatmap</h1>
+          <p className="mt-0.5 text-sm text-text-secondary">
+            Bức tranh kỷ luật & tiến độ thói quen theo thời gian
           </p>
-          <h1 className="text-headline-lg mt-0.5 text-text-primary">Thống kê & Heatmap</h1>
         </div>
 
         <div
@@ -95,26 +95,26 @@ export function InsightsPage() {
 
       {/* 1. Loading State */}
       {statsQuery.isPending && !data && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, idx) => (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
               <Card key={idx} className="space-y-3">
                 <Skeleton className="h-4 w-28" />
                 <Skeleton className="h-8 w-20" />
-                <Skeleton className="h-3 w-36" />
+                <Skeleton className="h-3 w-32" />
               </Card>
             ))}
           </div>
           <Card className="space-y-3">
             <Skeleton className="h-5 w-48" />
-            <Skeleton className="h-36 w-full rounded-xl" />
+            <Skeleton className="h-40 w-full rounded-xl" />
           </Card>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Card className="space-y-3">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <Card className="space-y-3 lg:col-span-7">
               <Skeleton className="h-5 w-44" />
               <Skeleton className="h-44 w-full rounded-xl" />
             </Card>
-            <Card className="space-y-3">
+            <Card className="space-y-3 lg:col-span-5">
               <Skeleton className="h-5 w-44" />
               <Skeleton className="h-44 w-full rounded-xl" />
             </Card>
@@ -172,8 +172,8 @@ export function InsightsPage() {
       {/* 4. Populated State */}
       {data && hasAnyActivity && (
         <>
-          {/* 3 KPI Cards */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {/* 4 Balanced KPI Cards */}
+          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             <Card className="space-y-2">
               <div className="flex items-center justify-between text-text-secondary">
                 <span className="text-xs font-semibold tracking-wide uppercase">
@@ -185,15 +185,19 @@ export function InsightsPage() {
                 {data.summary.completionRate}%
               </p>
               <p className="text-xs text-text-muted">
-                {range === 'week' ? 'Trong tuần này' : 'Trong tháng này'} ·{' '}
-                <span className="font-stat">{data.summary.totalCompletedCheckins}</span> lượt hoàn
-                thành
+                {range === 'week' ? 'Trong tuần này' : 'Trong tháng này'}
               </p>
             </Card>
 
             <Card className="space-y-2">
               <div className="flex items-center justify-between text-text-secondary">
-                <span className="text-xs font-semibold tracking-wide uppercase">Ngày đạt 100%</span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
+                  <span>Ngày đạt 100%</span>
+                  <Tooltip
+                    ariaLabel="Giải thích Ngày đạt 100%"
+                    content="Số ngày bạn hoàn thành toàn bộ các thói quen có lịch lặp trong ngày đó."
+                  />
+                </span>
                 <CalendarCheck2
                   className="h-4 w-4 text-accent"
                   strokeWidth={1.75}
@@ -204,15 +208,17 @@ export function InsightsPage() {
                 {data.summary.perfectDays}{' '}
                 <span className="text-sm font-medium text-text-muted">ngày</span>
               </p>
-              <p className="text-xs text-text-muted">
-                Hoàn thành trọn vẹn toàn bộ lịch trong ngày
-              </p>
+              <p className="text-xs text-text-muted">Hoàn thành trọn vẹn lịch trong ngày</p>
             </Card>
 
             <Card className="space-y-2">
               <div className="flex items-center justify-between text-text-secondary">
-                <span className="text-xs font-semibold tracking-wide uppercase">
-                  Chuỗi dài nhất
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
+                  <span>Chuỗi dài nhất</span>
+                  <Tooltip
+                    ariaLabel="Giải thích Chuỗi dài nhất"
+                    content="Kỷ lục Chuỗi thông minh dài nhất: ngày nghỉ theo lịch không làm đứt chuỗi, làm thêm ngày nghỉ được +1."
+                  />
                 </span>
                 <Flame className="h-4 w-4 text-streak" strokeWidth={1.75} aria-hidden="true" />
               </div>
@@ -220,9 +226,26 @@ export function InsightsPage() {
                 {data.summary.longestStreak}{' '}
                 <span className="text-sm font-medium text-text-muted">ngày</span>
               </p>
+              <p className="text-xs text-text-muted">Kỷ lục chuỗi ngày duy trì tốt nhất</p>
+            </Card>
+
+            <Card className="space-y-2">
+              <div className="flex items-center justify-between text-text-secondary">
+                <span className="text-xs font-semibold tracking-wide uppercase">
+                  Lượt hoàn thành
+                </span>
+                <CheckCircle2
+                  className="h-4 w-4 text-accent"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="text-stat-lg font-stat text-text-primary">
+                {data.summary.totalCompletedCheckins}
+              </p>
               <p className="text-xs text-text-muted">
-                Kỷ lục Smart Streak trên{' '}
-                <span className="font-stat">{data.summary.activeHabitsCount}</span> thói quen
+                Trên <span className="font-stat">{data.summary.activeHabitsCount}</span> thói quen
+                đang theo dõi
               </p>
             </Card>
           </div>
@@ -231,7 +254,14 @@ export function InsightsPage() {
           <Card className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <h2 className="text-headline-md text-text-primary">Bản đồ nhiệt 6 tháng</h2>
+                <div className="flex items-center gap-1.5">
+                  <h2 className="text-headline-md text-text-primary">Lịch màu 6 tháng</h2>
+                  <Tooltip
+                    align="start"
+                    ariaLabel="Giải thích Lịch màu 6 tháng"
+                    content="Mỗi ô vuông là 1 ngày trong 6 tháng qua. Màu sắc thể hiện 5 mức từ 0% (nhạt nhất) đến 76–100% (đậm nhất)."
+                  />
+                </div>
                 <p className="mt-0.5 text-xs text-text-secondary">
                   Mỗi ô thể hiện tỷ lệ hoàn thành các thói quen có lịch trong ngày đó
                 </p>
@@ -244,10 +274,10 @@ export function InsightsPage() {
             <HeatmapGrid cells={heatmapCells} ariaLabel="Bản đồ nhiệt 6 tháng gần nhất" />
           </Card>
 
-          {/* Bottom 2-column grid: Bar chart + Top Habits */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Bottom 2-column grid (7/5): Bar chart + Top Habits */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             {/* Bar Chart */}
-            <Card className="flex flex-col justify-between gap-4">
+            <Card className="flex flex-col justify-between gap-4 lg:col-span-7">
               <div>
                 <h2 className="text-headline-md text-text-primary">
                   {range === 'week' ? 'Tỷ lệ theo thứ trong tuần' : 'Tỷ lệ theo tuần trong tháng'}
@@ -317,7 +347,7 @@ export function InsightsPage() {
             </Card>
 
             {/* Top Habits Ranking */}
-            <Card className="space-y-4">
+            <Card className="space-y-4 lg:col-span-5">
               <div>
                 <h2 className="text-headline-md text-text-primary">Thói quen đều đặn nhất</h2>
                 <p className="mt-0.5 text-xs text-text-secondary">
