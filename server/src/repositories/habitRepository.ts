@@ -1,0 +1,292 @@
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import type { HabitColorToken, HabitIconName, HabitType } from '@oruva/shared';
+import { getDb } from '../db/client.js';
+import { habitLogs, habits } from '../db/schema.js';
+
+export type StoredHabit = {
+  id: string;
+  userId: string;
+  name: string;
+  description: string | null;
+  type: HabitType;
+  targetValue: number;
+  unit: string | null;
+  stepValue: number;
+  scheduleDays: number[];
+  colorToken: HabitColorToken;
+  iconName: HabitIconName;
+  sortOrder: number;
+  isArchived: boolean;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type StoredHabitLog = {
+  id: string;
+  habitId: string;
+  userId: string;
+  logDate: string;
+  value: number;
+  targetSnapshot: number;
+  completed: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type CreateHabitRecordInput = {
+  userId: string;
+  name: string;
+  description: string | null;
+  type: HabitType;
+  targetValue: number;
+  unit: string | null;
+  stepValue: number;
+  scheduleDays: number[];
+  colorToken: HabitColorToken;
+  iconName: HabitIconName;
+};
+
+export type UpdateHabitRecordInput = {
+  name?: string;
+  description?: string | null;
+  targetValue?: number;
+  unit?: string | null;
+  stepValue?: number;
+  scheduleDays?: number[];
+  colorToken?: HabitColorToken;
+  iconName?: HabitIconName;
+  sortOrder?: number;
+};
+
+export type UpsertHabitLogRecordInput = {
+  habitId: string;
+  userId: string;
+  logDate: string;
+  value: number;
+  targetSnapshot: number;
+  completed: boolean;
+};
+
+export interface HabitRepository {
+  listHabitsByUser(userId: string, archived: boolean): Promise<StoredHabit[]>;
+  findHabitByIdForUser(userId: string, habitId: string): Promise<StoredHabit | null>;
+  createHabit(input: CreateHabitRecordInput): Promise<StoredHabit>;
+  updateHabit(
+    userId: string,
+    habitId: string,
+    input: UpdateHabitRecordInput,
+  ): Promise<StoredHabit | null>;
+  setHabitArchived(
+    userId: string,
+    habitId: string,
+    archived: boolean,
+  ): Promise<StoredHabit | null>;
+  deleteHabit(userId: string, habitId: string): Promise<boolean>;
+  findLogsByHabitIds(userId: string, habitIds: string[]): Promise<StoredHabitLog[]>;
+  findLogsByHabitId(userId: string, habitId: string): Promise<StoredHabitLog[]>;
+  findLogByHabitAndDate(
+    userId: string,
+    habitId: string,
+    logDate: string,
+  ): Promise<StoredHabitLog | null>;
+  upsertHabitLog(input: UpsertHabitLogRecordInput): Promise<StoredHabitLog>;
+}
+
+function mapHabitRow(row: typeof habits.$inferSelect): StoredHabit {
+  return {
+    id: row.id,
+    userId: row.userId,
+    name: row.name,
+    description: row.description,
+    type: row.type as HabitType,
+    targetValue: Number(row.targetValue),
+    unit: row.unit,
+    stepValue: Number(row.stepValue),
+    scheduleDays: [...row.scheduleDays],
+    colorToken: row.colorToken as HabitColorToken,
+    iconName: row.iconName as HabitIconName,
+    sortOrder: row.sortOrder,
+    isArchived: row.isArchived,
+    archivedAt: row.archivedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapHabitLogRow(row: typeof habitLogs.$inferSelect): StoredHabitLog {
+  return {
+    id: row.id,
+    habitId: row.habitId,
+    userId: row.userId,
+    logDate: row.logDate,
+    value: Number(row.value),
+    targetSnapshot: Number(row.targetSnapshot),
+    completed: row.completed,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export function createDrizzleHabitRepository(): HabitRepository {
+  return {
+    async listHabitsByUser(userId, archived) {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(habits)
+        .where(and(eq(habits.userId, userId), eq(habits.isArchived, archived)))
+        .orderBy(asc(habits.sortOrder), asc(habits.createdAt));
+
+      return rows.map(mapHabitRow);
+    },
+
+    async findHabitByIdForUser(userId, habitId) {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(habits)
+        .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
+        .limit(1);
+
+      return rows[0] ? mapHabitRow(rows[0]) : null;
+    },
+
+    async createHabit(input) {
+      const db = getDb();
+      const [created] = await db
+        .insert(habits)
+        .values({
+          userId: input.userId,
+          name: input.name,
+          description: input.description,
+          type: input.type,
+          targetValue: String(input.targetValue),
+          unit: input.unit,
+          stepValue: String(input.stepValue),
+          scheduleDays: input.scheduleDays,
+          colorToken: input.colorToken,
+          iconName: input.iconName,
+        })
+        .returning();
+
+      return mapHabitRow(created!);
+    },
+
+    async updateHabit(userId, habitId, input) {
+      const db = getDb();
+      const values: Partial<typeof habits.$inferInsert> = {
+        updatedAt: new Date(),
+      };
+
+      if (input.name !== undefined) values.name = input.name;
+      if (input.description !== undefined) values.description = input.description;
+      if (input.targetValue !== undefined) values.targetValue = String(input.targetValue);
+      if (input.unit !== undefined) values.unit = input.unit;
+      if (input.stepValue !== undefined) values.stepValue = String(input.stepValue);
+      if (input.scheduleDays !== undefined) values.scheduleDays = input.scheduleDays;
+      if (input.colorToken !== undefined) values.colorToken = input.colorToken;
+      if (input.iconName !== undefined) values.iconName = input.iconName;
+      if (input.sortOrder !== undefined) values.sortOrder = input.sortOrder;
+
+      const [updated] = await db
+        .update(habits)
+        .set(values)
+        .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
+        .returning();
+
+      return updated ? mapHabitRow(updated) : null;
+    },
+
+    async setHabitArchived(userId, habitId, archived) {
+      const db = getDb();
+      const [updated] = await db
+        .update(habits)
+        .set({
+          isArchived: archived,
+          archivedAt: archived ? new Date() : null,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
+        .returning();
+
+      return updated ? mapHabitRow(updated) : null;
+    },
+
+    async deleteHabit(userId, habitId) {
+      const db = getDb();
+      const deleted = await db
+        .delete(habits)
+        .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
+        .returning({ id: habits.id });
+
+      return deleted.length > 0;
+    },
+
+    async findLogsByHabitIds(userId, habitIds) {
+      if (habitIds.length === 0) return [];
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(habitLogs)
+        .where(and(eq(habitLogs.userId, userId), inArray(habitLogs.habitId, habitIds)));
+
+      return rows.map(mapHabitLogRow);
+    },
+
+    async findLogsByHabitId(userId, habitId) {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(habitLogs)
+        .where(and(eq(habitLogs.userId, userId), eq(habitLogs.habitId, habitId)));
+
+      return rows.map(mapHabitLogRow);
+    },
+
+    async findLogByHabitAndDate(userId, habitId, logDate) {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(habitLogs)
+        .where(
+          and(
+            eq(habitLogs.userId, userId),
+            eq(habitLogs.habitId, habitId),
+            eq(habitLogs.logDate, logDate),
+          ),
+        )
+        .limit(1);
+
+      return rows[0] ? mapHabitLogRow(rows[0]) : null;
+    },
+
+    async upsertHabitLog(input) {
+      const db = getDb();
+      const now = new Date();
+      const [row] = await db
+        .insert(habitLogs)
+        .values({
+          habitId: input.habitId,
+          userId: input.userId,
+          logDate: input.logDate,
+          value: String(input.value),
+          targetSnapshot: String(input.targetSnapshot),
+          completed: input.completed,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [habitLogs.habitId, habitLogs.logDate],
+          set: {
+            value: String(input.value),
+            targetSnapshot: String(input.targetSnapshot),
+            completed: input.completed,
+            updatedAt: now,
+          },
+        })
+        .returning();
+
+      return mapHabitLogRow(row!);
+    },
+  };
+}
