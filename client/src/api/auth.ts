@@ -1,0 +1,113 @@
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  AuthUser,
+  ChangePasswordInput,
+  LoginInput,
+  RegisterInput,
+  UpdateProfileInput,
+} from '@oruva/shared';
+import { ApiError, apiFetch } from './http';
+import { useTheme } from '@/hooks/useTheme';
+
+export const AUTH_QUERY_KEY = ['auth', 'me'] as const;
+
+async function fetchCurrentUser(): Promise<AuthUser | null> {
+  try {
+    const data = await apiFetch<{ user: AuthUser }>('/api/v1/auth/me');
+    return data.user;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export function useAuthUser() {
+  return useQuery({
+    queryKey: AUTH_QUERY_KEY,
+    queryFn: fetchCurrentUser,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useRegister() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RegisterInput) =>
+      apiFetch<{ user: AuthUser }>('/api/v1/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: ({ user }) => {
+      queryClient.setQueryData(AUTH_QUERY_KEY, user);
+    },
+  });
+}
+
+export function useLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: LoginInput) =>
+      apiFetch<{ user: AuthUser }>('/api/v1/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: ({ user }) => {
+      queryClient.setQueryData(AUTH_QUERY_KEY, user);
+    },
+  });
+}
+
+export function useLogout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ ok: true }>('/api/v1/auth/logout', {
+        method: 'POST',
+      }),
+    onSuccess: () => {
+      queryClient.setQueryData(AUTH_QUERY_KEY, null);
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateProfileInput) =>
+      apiFetch<{ user: AuthUser }>('/api/v1/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: ({ user }) => {
+      queryClient.setQueryData(AUTH_QUERY_KEY, user);
+    },
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (input: ChangePasswordInput) =>
+      apiFetch<{ ok: true }>('/api/v1/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+  });
+}
+
+export function AuthThemeSync() {
+  const { data: user } = useAuthUser();
+  const { setPreference } = useTheme();
+
+  useEffect(() => {
+    if (user?.themePreference) {
+      setPreference(user.themePreference);
+    }
+  }, [user?.themePreference, setPreference]);
+
+  return null;
+}

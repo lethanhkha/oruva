@@ -9,6 +9,7 @@ import {
   Settings,
   Sun,
 } from 'lucide-react';
+import { useAuthUser, useUpdateProfile } from '@/api/auth';
 import { Button } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/cn';
@@ -46,8 +47,18 @@ function OruvaMark() {
 }
 
 export function AppShell({ children, onCreateHabit }: AppShellProps) {
-  const { resolvedTheme, toggleTheme } = useTheme();
+  const { resolvedTheme, setPreference } = useTheme();
+  const { data: user } = useAuthUser();
+  const updateProfile = useUpdateProfile();
   const isDark = resolvedTheme === 'dark';
+
+  const handleQuickToggleTheme = () => {
+    const next = isDark ? 'light' : 'dark';
+    setPreference(next);
+    if (user) {
+      updateProfile.mutate({ themePreference: next });
+    }
+  };
 
   return (
     <div className="min-h-dvh bg-canvas text-text-primary">
@@ -62,8 +73,8 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
             <span className="block text-base font-bold tracking-tight text-text-primary">
               Oruva
             </span>
-            <span className="block text-[11px] font-medium text-text-muted">
-              Nhịp sống mỗi ngày
+            <span className="block truncate text-[11px] font-medium text-text-muted">
+              {user ? user.displayName : 'Nhịp sống mỗi ngày'}
             </span>
           </div>
         </div>
@@ -104,7 +115,7 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
         <div className="mt-auto border-t border-border-subtle pt-4">
           <button
             type="button"
-            onClick={toggleTheme}
+            onClick={handleQuickToggleTheme}
             aria-label={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
             className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-sm font-medium text-text-secondary transition-colors duration-150 hover:bg-surface-muted hover:text-text-primary"
           >
@@ -134,7 +145,7 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
           <Button
             variant="ghost"
             size="icon"
-            onClick={toggleTheme}
+            onClick={handleQuickToggleTheme}
             aria-label={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
           >
             {isDark ? (
