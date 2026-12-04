@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs & caches
+dist/
+build/
+.vite/
+*.tsbuildinfo
+coverage/
+
+# Environment variables & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Database dumps, backups & archives
+*.sql
+!server/drizzle/**/*.sql
+*.dump
+*.bak
+*.tar.gz
+*.zip
+
+# Logs & temporary files
+logs/
+*.log
+npm-debug.log*
+tmp/
+.cache/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
