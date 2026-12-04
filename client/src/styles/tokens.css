@@ -1,0 +1,97 @@
+/* Oruva Design System Tokens — Single Source of Truth (docs/DESIGN.md)
+ * Themes: Fresh Mint Light (default) & Cozy Midnight Dark
+ */
+
+:root,
+[data-theme='light'] {
+  --bg-canvas: #f7f8f6;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f0f2ee;
+  --border-subtle: #e6e8e4;
+  --border-hover: #d1d5ce;
+
+  --text-primary: #181a18;
+  --text-secondary: #5c635e;
+  --text-muted: #868e88;
+
+  --accent-primary: #0f9d78;
+  --accent-primary-hover: #0c8565;
+  --accent-primary-soft: rgba(15, 157, 120, 0.1);
+  --accent-on-primary: #ffffff;
+
+  --streak-accent: #f97316;
+  --streak-soft: rgba(249, 115, 22, 0.11);
+
+  --status-danger: #dc2626;
+  --status-danger-soft: rgba(220, 38, 38, 0.1);
+
+  --shadow-elevated: 0 4px 16px rgba(15, 18, 22, 0.06);
+
+  /* Heatmap 5 levels */
+  --heatmap-0: #ecefe9;
+  --heatmap-1: #c7efe2;
+  --heatmap-2: #84dfc1;
+  --heatmap-3: #34c096;
+  --heatmap-4: #0f9d78;
+
+  /* 8 Habit Color Tokens */
+  --habit-emerald: #0f9d78;
+  --habit-sky: #0284c7;
+  --habit-amber: #d97706;
+  --habit-coral: #ea580c;
+  --habit-rose: #e11d48;
+  --habit-indigo: #4f46e5;
+  --habit-teal: #0d9488;
+  --habit-slate: #475569;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Layout */
+  --sidebar-width: 240px;
+  --content-max-width: 1120px;
+  --bottom-nav-height: 68px;
+}
+
+[data-theme='dark'] {
+  --bg-canvas: #0f1216;
+  --bg-surface: #171b22;
+  --bg-surface-muted: #1f2530;
+  --border-subtle: #262c36;
+  --border-hover: #363f4d;
+
+  --text-primary: #f1f5f3;
+  --text-secondary: #94a39b;
+  --text-muted: #64746b;
+
+  --accent-primary: #34d399;
+  --accent-primary-hover: #22c58b;
+  --accent-primary-soft: rgba(52, 211, 153, 0.14);
+  --accent-on-primary: #06281e;
+
+  --streak-accent: #fb923c;
+  --streak-soft: rgba(251, 146, 60, 0.15);
+
+  --status-danger: #f87171;
+  --status-danger-soft: rgba(248, 113, 113, 0.14);
+
+  --shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.35);
+
+  /* Heatmap 5 levels */
+  --heatmap-0: #1e242d;
+  --heatmap-1: #133a2e;
+  --heatmap-2: #18614a;
+  --heatmap-3: #229b74;
+  --heatmap-4: #34d399;
+
+  /* 8 Habit Color Tokens */
+  --habit-emerald: #34d399;
+  --habit-sky: #38bdf8;
+  --habit-amber: #fbbf24;
+  --habit-coral: #fb923c;
+  --habit-rose: #fb7185;
+  --habit-indigo: #818cf8;
+  --habit-teal: #2dd4bf;
+  --habit-slate: #94a3b8;
+}
