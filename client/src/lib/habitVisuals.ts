@@ -134,7 +134,8 @@ export function formatVietnameseFullDate(dateStr: string): string {
 
 export function getGreetingByHour(displayName?: string): string {
   const hour = new Date().getHours();
-  const namePart = displayName ? `, ${displayName.split(' ')[0]}` : '';
+  const trimmed = displayName?.trim();
+  const namePart = trimmed ? `, ${trimmed}` : '';
   if (hour < 12) return `Chào buổi sáng${namePart}`;
   if (hour < 18) return `Chào buổi chiều${namePart}`;
   return `Chào buổi tối${namePart}`;

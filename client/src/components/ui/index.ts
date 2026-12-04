@@ -4,3 +4,4 @@ export { Input, type InputProps } from './Input';
 export { Modal, type ModalProps } from './Modal';
 export { Skeleton, type SkeletonProps } from './Skeleton';
 export { ToastProvider, useToast, type ToastItem, type ToastTone } from './Toast';
+export { Tooltip, type TooltipProps } from './Tooltip';

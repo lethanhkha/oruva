@@ -75,7 +75,7 @@ export const createHabitSchema = z
       .optional()
       .nullable()
       .transform((val) => (val && val.length > 0 ? val : null)),
-    stepValue: positiveNumberSchema('Bước cộng').optional(),
+    stepValue: positiveNumberSchema('Mỗi lần bấm +').optional(),
     scheduleDays: scheduleDaysSchema.default([1, 2, 3, 4, 5, 6, 7]),
     colorToken: habitColorTokenSchema.default('emerald'),
     iconName: habitIconNameSchema.default('check-circle-2'),
@@ -86,14 +86,14 @@ export const createHabitSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['targetValue'],
-          message: 'Vui lòng nhập mục tiêu cho thói quen đo lường',
+          message: 'Vui lòng nhập mục tiêu mỗi ngày',
         });
       }
       if (data.stepValue === undefined) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['stepValue'],
-          message: 'Vui lòng nhập bước cộng nhanh cho thói quen đo lường',
+          message: 'Vui lòng nhập số lượng cho mỗi lần bấm +',
         });
       }
     }
@@ -124,7 +124,7 @@ export const updateHabitSchema = z
       .nullable()
       .optional()
       .transform((val) => (val === undefined ? undefined : val && val.length > 0 ? val : null)),
-    stepValue: positiveNumberSchema('Bước cộng').optional(),
+    stepValue: positiveNumberSchema('Mỗi lần bấm +').optional(),
     scheduleDays: scheduleDaysSchema.optional(),
     colorToken: habitColorTokenSchema.optional(),
     iconName: habitIconNameSchema.optional(),

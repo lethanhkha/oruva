@@ -12,9 +12,9 @@ import {
 import { Check } from 'lucide-react';
 import { useCreateHabit, useUpdateHabit } from '@/api/habits';
 import { ApiError } from '@/api/http';
-import { Button, Input, Modal, useToast } from '@/components/ui';
+import { Button, Input, Modal, Tooltip, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { HABIT_COLOR_META, HABIT_ICON_MAP, WEEKDAY_OPTIONS } from '@/lib/habitVisuals';
+import { formatViNumber, HABIT_COLOR_META, HABIT_ICON_MAP, WEEKDAY_OPTIONS } from '@/lib/habitVisuals';
 
 export interface HabitFormModalProps {
   open: boolean;
@@ -234,7 +234,14 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
 
         {/* Habit Type Segmented Control */}
         <div className="space-y-2">
-          <span className="block text-sm font-medium text-text-primary">Loại thói quen</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm font-medium text-text-primary">Loại thói quen</span>
+            <Tooltip
+              align="start"
+              ariaLabel="Giải thích loại thói quen"
+              content="Chọn 'Đánh dấu xong' cho việc chỉ cần làm/chưa làm (vd: Thiền). Chọn 'Đếm theo số lượng' khi cần tích lũy từng chút trong ngày (vd: uống 2.000 ml nước)."
+            />
+          </div>
           <div
             role="radiogroup"
             aria-label="Loại thói quen"
@@ -242,8 +249,8 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
           >
             {(
               [
-                { value: 'boolean', label: 'Check-in (Có/Không)' },
-                { value: 'measurable', label: 'Đo lường (Mục tiêu số)' },
+                { value: 'boolean', label: 'Đánh dấu xong' },
+                { value: 'measurable', label: 'Đếm theo số lượng' },
               ] as const
             ).map((option) => {
               const active = type === option.value;
@@ -277,53 +284,86 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
 
         {/* Measurable Fields */}
         {type === 'measurable' && (
-          <div className="grid grid-cols-3 gap-2.5">
-            <Input
-              label="Mục tiêu"
-              type="number"
-              inputMode="decimal"
-              min="0.01"
-              step="any"
-              value={targetValue}
-              onChange={(e) => {
-                setTargetValue(e.target.value);
-                if (errors.targetValue) setErrors((prev) => ({ ...prev, targetValue: undefined }));
-              }}
-              error={errors.targetValue}
-              className="font-stat"
-            />
-            <Input
-              label="Đơn vị"
-              placeholder="ml, trang..."
-              value={unit}
-              onChange={(e) => {
-                setUnit(e.target.value);
-                if (errors.unit) setErrors((prev) => ({ ...prev, unit: undefined }));
-              }}
-              error={errors.unit}
-              maxLength={32}
-            />
-            <Input
-              label="Bước cộng"
-              type="number"
-              inputMode="decimal"
-              min="0.01"
-              step="any"
-              value={stepValue}
-              onChange={(e) => {
-                setStepValue(e.target.value);
-                if (errors.stepValue) setErrors((prev) => ({ ...prev, stepValue: undefined }));
-              }}
-              error={errors.stepValue}
-              className="font-stat"
-            />
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <Input
+                label="Mục tiêu/ngày"
+                labelTooltip="Con số cần đạt trong 1 ngày để tính là hoàn thành. Ví dụ: 2.000 ml nước hoặc 20 trang sách."
+                labelTooltipAlign="start"
+                type="number"
+                inputMode="decimal"
+                min="0.01"
+                step="any"
+                value={targetValue}
+                onChange={(e) => {
+                  setTargetValue(e.target.value);
+                  if (errors.targetValue) setErrors((prev) => ({ ...prev, targetValue: undefined }));
+                }}
+                error={errors.targetValue}
+                className="font-stat"
+              />
+              <Input
+                label="Đơn vị"
+                placeholder="ml, trang, phút..."
+                value={unit}
+                onChange={(e) => {
+                  setUnit(e.target.value);
+                  if (errors.unit) setErrors((prev) => ({ ...prev, unit: undefined }));
+                }}
+                error={errors.unit}
+                maxLength={32}
+              />
+              <Input
+                label="Mỗi lần bấm +"
+                labelTooltip="Số lượng cộng thêm mỗi lần bạn bấm nút + ở màn Hôm nay. Ví dụ: đặt 250 thì mỗi lần bấm sẽ cộng thêm 250 ml (1 ly nước)."
+                labelTooltipAlign="end"
+                type="number"
+                inputMode="decimal"
+                min="0.01"
+                step="any"
+                value={stepValue}
+                onChange={(e) => {
+                  setStepValue(e.target.value);
+                  if (errors.stepValue) setErrors((prev) => ({ ...prev, stepValue: undefined }));
+                }}
+                error={errors.stepValue}
+                className="font-stat"
+              />
+            </div>
+
+            {Number(targetValue) > 0 && Number(stepValue) > 0 && (
+              <p className="rounded-xl bg-surface-muted px-3 py-2 text-xs text-text-secondary">
+                Ví dụ: Mỗi lần bấm nút sẽ cộng{' '}
+                <strong className="font-stat text-text-primary">
+                  +{formatViNumber(Number(stepValue))}
+                  {unit.trim() ? ` ${unit.trim()}` : ''}
+                </strong>{' '}
+                — cần khoảng{' '}
+                <strong className="font-stat text-text-primary">
+                  {Math.max(1, Math.ceil(Number(targetValue) / Number(stepValue)))}
+                </strong>{' '}
+                lần bấm để đạt{' '}
+                <span className="font-stat">
+                  {formatViNumber(Number(targetValue))}
+                  {unit.trim() ? ` ${unit.trim()}` : ''}
+                </span>
+                .
+              </p>
+            )}
           </div>
         )}
 
         {/* Schedule Days */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium text-text-primary">Lịch lặp theo thứ</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-medium text-text-primary">Lịch lặp theo thứ</span>
+              <Tooltip
+                align="start"
+                ariaLabel="Giải thích lịch lặp theo thứ"
+                content="Chỉ các thứ được chọn mới bắt buộc làm. Những ngày còn lại là ngày nghỉ — không làm đứt chuỗi của bạn."
+              />
+            </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"

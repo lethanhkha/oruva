@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import { Flame, Minus, Pencil, Plus } from 'lucide-react';
 import type { HabitWithStreakDto, TodayHabitItemDto } from '@oruva/shared';
+import { Tooltip } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatViNumber, HABIT_COLOR_META, HABIT_ICON_MAP } from '@/lib/habitVisuals';
 
@@ -222,25 +223,32 @@ export function TodayHabitCard({ item, onUpdateValue, onEditHabit }: TodayHabitC
                 </span>
               </form>
             ) : (
-              <button
-                type="button"
-                onClick={() => setEditingNumber(true)}
-                title="Bấm để nhập số trực tiếp"
-                className="font-stat mt-0.5 inline-flex cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-1 text-left text-xs text-text-secondary hover:text-text-primary"
-              >
-                <span className="whitespace-nowrap">
-                  <strong className="font-semibold text-text-primary">
-                    {formatViNumber(log.value)}
-                  </strong>{' '}
-                  / {formatViNumber(log.targetSnapshot)}
-                  {unitSuffix}
-                </span>
-                {exceeded && (
-                  <span className="whitespace-nowrap rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-accent">
-                    Vượt mục tiêu
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEditingNumber(true)}
+                  className="font-stat inline-flex cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-1 text-left text-xs text-text-secondary hover:text-text-primary"
+                >
+                  <span className="whitespace-nowrap">
+                    <strong className="font-semibold text-text-primary">
+                      {formatViNumber(log.value)}
+                    </strong>{' '}
+                    / {formatViNumber(log.targetSnapshot)}
+                    {unitSuffix}
                   </span>
-                )}
-              </button>
+                  {exceeded && (
+                    <span className="whitespace-nowrap rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-accent">
+                      Vượt mục tiêu
+                    </span>
+                  )}
+                </button>
+                <Tooltip
+                  side="top"
+                  align="start"
+                  ariaLabel="Mẹo nhập số nhanh"
+                  content="Bấm trực tiếp vào con số để gõ tay nhanh (ví dụ nhập thẳng 1500) thay vì bấm nút + nhiều lần."
+                />
+              </div>
             )}
           </div>
         </div>

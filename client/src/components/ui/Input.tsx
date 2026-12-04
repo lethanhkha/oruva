@@ -1,14 +1,17 @@
 import { forwardRef, useId, type InputHTMLAttributes } from 'react';
 import { cn } from '@/lib/cn';
+import { Tooltip } from './Tooltip';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
+  labelTooltip?: string;
+  labelTooltipAlign?: 'center' | 'start' | 'end';
   helperText?: string;
   error?: string;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { className, label, helperText, error, id, ...props },
+  { className, label, labelTooltip, labelTooltipAlign = 'center', helperText, error, id, ...props },
   ref,
 ) {
   const generatedId = useId();
@@ -18,9 +21,18 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={inputId} className="text-sm font-medium text-text-primary">
-          {label}
-        </label>
+        <div className="flex items-center gap-1.5">
+          <label htmlFor={inputId} className="text-sm font-medium text-text-primary">
+            {label}
+          </label>
+          {labelTooltip && (
+            <Tooltip
+              content={labelTooltip}
+              align={labelTooltipAlign}
+              ariaLabel={`Giải thích ${label}`}
+            />
+          )}
+        </div>
       )}
       <input
         ref={ref}

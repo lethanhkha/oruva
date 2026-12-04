@@ -12,6 +12,7 @@ import { RegisterPage } from '@/features/auth/RegisterPage';
 import { GuestRoute, ProtectedRoute } from '@/features/auth/RouteGuards';
 import { HabitDetailPage } from '@/features/habits/HabitDetailPage';
 import { HabitsPage } from '@/features/habits/HabitsPage';
+import { GuidePage } from '@/features/guide/GuidePage';
 import { InsightsPage } from '@/features/insights/InsightsPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { TodayPage } from '@/features/today/TodayPage';
@@ -100,6 +101,7 @@ export function App() {
                             element={<HabitDetailPage onEditHabit={openEditModal} />}
                           />
                           <Route path="/settings" element={<SettingsPage />} />
+                          <Route path="/guide" element={<GuidePage />} />
                           <Route path="*" element={<Navigate to="/" replace />} />
                         </Routes>
 
