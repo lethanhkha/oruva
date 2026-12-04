@@ -2,15 +2,18 @@ import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
+import type { HabitWithStreakDto } from '@oruva/shared';
 import { AuthThemeSync } from '@/api/auth';
+import { HabitFormModal } from '@/components/habits/HabitFormModal';
 import { AppShell } from '@/components/layout/AppShell';
 import { ToastProvider } from '@/components/ui';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { GuestRoute, ProtectedRoute } from '@/features/auth/RouteGuards';
 import { SectionPlaceholder } from '@/features/common/SectionPlaceholder';
+import { HabitsPage } from '@/features/habits/HabitsPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
-import { FoundationHomePage } from '@/features/today/FoundationHomePage';
+import { TodayPage } from '@/features/today/TodayPage';
 import { ThemeProvider } from '@/hooks/useTheme';
 
 const queryClient = new QueryClient({
@@ -23,7 +26,23 @@ const queryClient = new QueryClient({
 });
 
 export function App() {
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [habitModalOpen, setHabitModalOpen] = useState(false);
+  const [editingHabit, setEditingHabit] = useState<HabitWithStreakDto | null>(null);
+
+  const openCreateModal = () => {
+    setEditingHabit(null);
+    setHabitModalOpen(true);
+  };
+
+  const openEditModal = (habit: HabitWithStreakDto) => {
+    setEditingHabit(habit);
+    setHabitModalOpen(true);
+  };
+
+  const closeHabitModal = () => {
+    setHabitModalOpen(false);
+    setEditingHabit(null);
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -54,15 +73,14 @@ export function App() {
                   path="/*"
                   element={
                     <ProtectedRoute>
-                      <AppShell onCreateHabit={() => setCreateModalOpen(true)}>
+                      <AppShell onCreateHabit={openCreateModal}>
                         <Routes>
                           <Route
                             path="/"
                             element={
-                              <FoundationHomePage
-                                createModalOpen={createModalOpen}
-                                onCloseCreateModal={() => setCreateModalOpen(false)}
-                                onOpenCreateModal={() => setCreateModalOpen(true)}
+                              <TodayPage
+                                onOpenCreateModal={openCreateModal}
+                                onEditHabit={openEditModal}
                               />
                             }
                           />
@@ -79,16 +97,21 @@ export function App() {
                           <Route
                             path="/habits"
                             element={
-                              <SectionPlaceholder
-                                sliceLabel="Slice 2 · Quản lý thói quen"
-                                title="Danh sách thói quen"
-                                description="Màn hình quản lý thói quen đang theo dõi và đã lưu trữ (Archive/Khôi phục) sẽ được triển khai ở Slice 2."
+                              <HabitsPage
+                                onOpenCreateModal={openCreateModal}
+                                onEditHabit={openEditModal}
                               />
                             }
                           />
                           <Route path="/settings" element={<SettingsPage />} />
                           <Route path="*" element={<Navigate to="/" replace />} />
                         </Routes>
+
+                        <HabitFormModal
+                          open={habitModalOpen}
+                          onClose={closeHabitModal}
+                          editingHabit={editingHabit}
+                        />
                       </AppShell>
                     </ProtectedRoute>
                   }

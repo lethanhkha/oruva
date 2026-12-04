@@ -1,0 +1,257 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  CreateHabitInput,
+  HabitWithStreakDto,
+  TodayHabitItemDto,
+  TodayResponseDto,
+  UpdateHabitInput,
+  UpsertLogResponseDto,
+} from '@oruva/shared';
+import { ApiError, apiFetch } from './http';
+
+export const HABITS_QUERY_KEY = ['habits'] as const;
+export const TODAY_QUERY_KEY = ['today'] as const;
+
+export function habitsQueryKey(archived: boolean) {
+  return [...HABITS_QUERY_KEY, { archived }] as const;
+}
+
+export function todayQueryKey(date: string) {
+  return [...TODAY_QUERY_KEY, date] as const;
+}
+
+export function useHabits(archived: boolean) {
+  return useQuery({
+    queryKey: habitsQueryKey(archived),
+    queryFn: async () => {
+      const res = await apiFetch<{ habits: HabitWithStreakDto[] }>(
+        `/api/v1/habits?archived=${archived ? 'true' : 'false'}`,
+      );
+      return res.habits;
+    },
+  });
+}
+
+export function useToday(date: string) {
+  return useQuery({
+    queryKey: todayQueryKey(date),
+    queryFn: () => apiFetch<TodayResponseDto>(`/api/v1/today?date=${encodeURIComponent(date)}`),
+    placeholderData: (previousData) => previousData,
+  });
+}
+
+export function useCreateHabit() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: CreateHabitInput) =>
+      apiFetch<{ habit: HabitWithStreakDto }>('/api/v1/habits', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY });
+    },
+  });
+}
+
+export function useUpdateHabit() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateHabitInput }) =>
+      apiFetch<{ habit: HabitWithStreakDto }>(`/api/v1/habits/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY });
+    },
+  });
+}
+
+export function useArchiveHabit() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, archived }: { id: string; archived: boolean }) =>
+      apiFetch<{ habit: HabitWithStreakDto }>(`/api/v1/habits/${id}/archive`, {
+        method: 'POST',
+        body: JSON.stringify({ archived }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY });
+    },
+  });
+}
+
+export function useDeleteHabit() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<{ ok: boolean }>(`/api/v1/habits/${id}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY });
+    },
+  });
+}
+
+export type UpsertLogVariables = {
+  habitId: string;
+  date: string;
+  value: number;
+};
+
+function applyOptimisticItemUpdate(
+  item: TodayHabitItemDto,
+  nextValue: number,
+  isToday: boolean,
+): TodayHabitItemDto {
+  const normalizedValue =
+    item.habit.type === 'boolean' ? (nextValue >= 1 ? 1 : 0) : Math.max(0, nextValue);
+  const nextCompleted =
+    item.habit.type === 'boolean'
+      ? normalizedValue >= 1
+      : normalizedValue >= item.log.targetSnapshot;
+
+  let nextCurrentStreak = item.habit.streak.current;
+  if (isToday && nextCompleted !== item.log.completed) {
+    nextCurrentStreak = nextCompleted
+      ? item.habit.streak.current + 1
+      : Math.max(0, item.habit.streak.current - 1);
+  }
+
+  return {
+    ...item,
+    habit: {
+      ...item.habit,
+      streak: {
+        current: nextCurrentStreak,
+        longest: Math.max(item.habit.streak.longest, nextCurrentStreak),
+      },
+    },
+    log: {
+      ...item.log,
+      value: normalizedValue,
+      completed: nextCompleted,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
+export function useUpsertHabitLog(options?: {
+  onRollbackError?: (error: ApiError, variables: UpsertLogVariables) => void;
+}) {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    UpsertLogResponseDto,
+    ApiError,
+    UpsertLogVariables,
+    { previousToday?: TodayResponseDto; queryKey: ReturnType<typeof todayQueryKey> }
+  >({
+    networkMode: 'always',
+    mutationFn: ({ habitId, date, value }) =>
+      apiFetch<UpsertLogResponseDto>(
+        `/api/v1/habits/${habitId}/logs/${encodeURIComponent(date)}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ value }),
+        },
+      ),
+    onMutate: async (variables) => {
+      const key = todayQueryKey(variables.date);
+      await queryClient.cancelQueries({ queryKey: key });
+
+      const previousToday = queryClient.getQueryData<TodayResponseDto>(key);
+
+      if (previousToday) {
+        const isToday = previousToday.date === previousToday.todayDate;
+        const updateList = (list: TodayHabitItemDto[]) =>
+          list.map((item) =>
+            item.habit.id === variables.habitId
+              ? applyOptimisticItemUpdate(item, variables.value, isToday)
+              : item,
+          );
+
+        const nextScheduled = updateList(previousToday.scheduledHabits);
+        const nextOther = updateList(previousToday.otherHabits);
+        const completedCount = nextScheduled.filter((item) => item.log.completed).length;
+        const scheduledCount = nextScheduled.length;
+        const percentage =
+          scheduledCount === 0 ? 0 : Math.round((completedCount / scheduledCount) * 100);
+
+        queryClient.setQueryData<TodayResponseDto>(key, {
+          ...previousToday,
+          scheduledHabits: nextScheduled,
+          otherHabits: nextOther,
+          summary: {
+            completedCount,
+            scheduledCount,
+            percentage,
+          },
+        });
+      }
+
+      return { previousToday, queryKey: key };
+    },
+    onError: (error, variables, context) => {
+      if (context?.previousToday) {
+        queryClient.setQueryData(context.queryKey, context.previousToday);
+      }
+      options?.onRollbackError?.(error, variables);
+    },
+    onSuccess: (data, variables) => {
+      const key = todayQueryKey(variables.date);
+      queryClient.setQueryData<TodayResponseDto>(key, (current) => {
+        if (!current) return current;
+        const reconcileList = (list: TodayHabitItemDto[]) =>
+          list.map((item) =>
+            item.habit.id === variables.habitId
+              ? {
+                  ...item,
+                  habit: {
+                    ...item.habit,
+                    streak: data.streak,
+                  },
+                  log: {
+                    value: data.log.value,
+                    targetSnapshot: data.log.targetSnapshot,
+                    completed: data.log.completed,
+                    updatedAt: data.log.updatedAt,
+                  },
+                }
+              : item,
+          );
+
+        const nextScheduled = reconcileList(current.scheduledHabits);
+        const nextOther = reconcileList(current.otherHabits);
+        const completedCount = nextScheduled.filter((item) => item.log.completed).length;
+        const scheduledCount = nextScheduled.length;
+        const percentage =
+          scheduledCount === 0 ? 0 : Math.round((completedCount / scheduledCount) * 100);
+
+        return {
+          ...current,
+          scheduledHabits: nextScheduled,
+          otherHabits: nextOther,
+          summary: {
+            completedCount,
+            scheduledCount,
+            percentage,
+          },
+        };
+      });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+    },
+  });
+}
