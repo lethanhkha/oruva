@@ -56,6 +56,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.setAttribute('data-theme', resolvedTheme);
     root.style.colorScheme = resolvedTheme;
+
+    const themeColorMeta = document.querySelector<HTMLMetaElement>(
+      'meta#oruva-theme-color, meta[name="theme-color"]',
+    );
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', resolvedTheme === 'dark' ? '#0F1216' : '#F7F8F6');
+    }
   }, [resolvedTheme]);
 
   const setPreference = useCallback((next: ThemePreference) => {
