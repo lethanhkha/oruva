@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BarChart3,
   BookOpen,
@@ -11,20 +12,31 @@ import {
   Sun,
 } from 'lucide-react';
 import { useAuthUser, useUpdateProfile } from '@/api/auth';
+import { ProfileMenu } from '@/components/layout/ProfileMenu';
 import { Button } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/cn';
+import { SPRING_NAV } from '@/lib/motion';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Hôm nay', icon: CalendarCheck2, end: true },
   { to: '/insights', label: 'Thống kê', icon: BarChart3, end: false },
   { to: '/habits', label: 'Thói quen', icon: ListChecks, end: false },
-  { to: '/settings', label: 'Cài đặt', icon: Settings, end: false },
 ] as const;
 
 export interface AppShellProps {
   children: ReactNode;
   onCreateHabit?: () => void;
+}
+
+function getPageTitle(pathname: string): string {
+  if (pathname === '/') return 'Hôm nay';
+  if (pathname.startsWith('/insights')) return 'Thống kê';
+  if (pathname.startsWith('/habits')) return 'Thói quen';
+  if (pathname.startsWith('/profile')) return 'Hồ sơ cá nhân';
+  if (pathname.startsWith('/settings')) return 'Cài đặt';
+  if (pathname.startsWith('/guide')) return 'Hướng dẫn';
+  return 'Oruva';
 }
 
 function OruvaMark() {
@@ -48,6 +60,7 @@ function OruvaMark() {
 }
 
 export function AppShell({ children, onCreateHabit }: AppShellProps) {
+  const location = useLocation();
   const { resolvedTheme, setPreference } = useTheme();
   const { data: user } = useAuthUser();
   const updateProfile = useUpdateProfile();
@@ -75,7 +88,7 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
               Oruva
             </span>
             <span className="block truncate text-[11px] font-medium text-text-muted">
-              {user ? user.displayName : 'Nhịp sống mỗi ngày'}
+              Nhịp sống mỗi ngày
             </span>
           </div>
         </div>
@@ -100,25 +113,41 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
               end={end}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150',
+                  'relative flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150',
                   isActive
-                    ? 'bg-accent-soft text-accent'
+                    ? 'text-accent'
                     : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary',
                 )
               }
             >
-              <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>{label}</span>
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <motion.span
+                      layoutId="desktop-nav-active"
+                      transition={SPRING_NAV}
+                      className="absolute inset-0 rounded-xl bg-accent-soft"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon
+                    className="relative z-10 h-[18px] w-[18px] shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span className="relative z-10">{label}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
 
-        <div className="mt-auto space-y-1.5 border-t border-border-subtle pt-3">
+        <div className="mt-auto border-t border-border-subtle pt-3">
           <NavLink
             to="/guide"
             className={({ isActive }) =>
               cn(
-                'flex min-h-[42px] items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-colors duration-150',
+                'relative flex min-h-[42px] items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-colors duration-150',
                 isActive
                   ? 'bg-accent-soft text-accent'
                   : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary',
@@ -128,75 +157,105 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
             <BookOpen className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>Hướng dẫn</span>
           </NavLink>
-
-          <button
-            type="button"
-            onClick={handleQuickToggleTheme}
-            aria-label={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
-            className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-sm font-medium text-text-secondary transition-colors duration-150 hover:bg-surface-muted hover:text-text-primary"
-          >
-            <span className="flex items-center gap-2.5">
-              {isDark ? (
-                <Moon className="h-4 w-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Sun className="h-4 w-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
-              )}
-              <span>{isDark ? 'Cozy Midnight' : 'Fresh Mint'}</span>
-            </span>
-            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-text-muted">
-              {isDark ? 'Tối' : 'Sáng'}
-            </span>
-          </button>
         </div>
       </aside>
 
       {/* Mobile Header (< 1024px) */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border-subtle bg-surface px-4 lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border-subtle bg-surface/90 px-4 backdrop-blur-md lg:hidden">
         <div className="flex items-center gap-2.5">
           <OruvaMark />
           <span className="text-base font-bold tracking-tight text-text-primary">Oruva</span>
         </div>
 
         <div className="flex items-center gap-1.5">
+          <Button
+            variant="primary"
+            size="icon"
+            onClick={onCreateHabit}
+            aria-label="Tạo thói quen mới"
+            className="h-10 w-10 min-h-[40px] min-w-[40px]"
+          >
+            <Plus className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          </Button>
           <NavLink
-            to="/guide"
-            aria-label="Hướng dẫn sử dụng"
+            to="/settings"
+            aria-label="Cài đặt"
             className={({ isActive }) =>
               cn(
-                'inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors',
+                'group inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors',
                 isActive
                   ? 'bg-accent-soft text-accent'
                   : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary',
               )
             }
           >
-            <BookOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            <Settings
+              className="h-5 w-5 transition-transform duration-200 group-hover:rotate-45"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           </NavLink>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleQuickToggleTheme}
-            aria-label={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
-          >
-            {isDark ? (
-              <Sun className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-            ) : (
-              <Moon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-            )}
-          </Button>
-          <Button
-            variant="primary"
-            size="icon"
-            onClick={onCreateHabit}
-            aria-label="Tạo thói quen mới"
-          >
-            <Plus className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-          </Button>
+          <ProfileMenu compact />
         </div>
       </header>
 
-      {/* Main Content Area */}
+      {/* Main Content Area + Desktop Top Header */}
       <div className="lg:pl-[240px]">
+        <header className="sticky top-0 z-20 hidden h-[60px] items-center justify-between border-b border-border-subtle/70 bg-canvas/85 px-8 backdrop-blur-md lg:flex xl:px-10">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-text-secondary">
+              {getPageTitle(location.pathname)}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleQuickToggleTheme}
+              aria-label={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-transparent text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={isDark ? 'sun' : 'moon'}
+                  initial={{ rotate: -45, opacity: 0, scale: 0.8 }}
+                  animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                  exit={{ rotate: 45, opacity: 0, scale: 0.8 }}
+                  transition={{ duration: 0.16 }}
+                  className="inline-flex"
+                >
+                  {isDark ? (
+                    <Sun className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Moon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </motion.span>
+              </AnimatePresence>
+            </button>
+
+            <NavLink
+              to="/settings"
+              aria-label="Cài đặt"
+              className={({ isActive }) =>
+                cn(
+                  'group inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150',
+                  isActive
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary',
+                )
+              }
+            >
+              <Settings
+                className="h-[18px] w-[18px] transition-transform duration-200 group-hover:rotate-45"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </NavLink>
+
+            <ProfileMenu />
+          </div>
+        </header>
+
         <main className="mx-auto w-full max-w-[1380px] px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:py-6 xl:px-10">
           {children}
         </main>
@@ -205,9 +264,9 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
       {/* Mobile Bottom Navigation Bar (< 1024px) */}
       <nav
         aria-label="Điều hướng dưới cùng"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       >
-        <div className="grid h-[68px] grid-cols-4 px-2">
+        <div className="grid h-[68px] grid-cols-3 px-2">
           {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -215,13 +274,25 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
               end={end}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium transition-colors duration-150',
+                  'relative flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium transition-colors duration-150',
                   isActive ? 'text-accent' : 'text-text-muted hover:text-text-primary',
                 )
               }
             >
-              <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-              <span className="truncate">{label}</span>
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <motion.span
+                      layoutId="mobile-nav-indicator"
+                      transition={SPRING_NAV}
+                      className="absolute top-0 h-[3px] w-10 rounded-full bg-accent"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="truncate">{label}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </div>

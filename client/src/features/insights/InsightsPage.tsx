@@ -16,6 +16,7 @@ import type { StatsRange } from '@oruva/shared';
 import { useStatsOverview } from '@/api/stats';
 import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
 import { Button, Card, Skeleton, Tooltip } from '@/components/ui';
+import { AnimatedNumber, EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 import { formatViShortDate, HABIT_COLOR_META, HABIT_ICON_MAP } from '@/lib/habitVisuals';
 
@@ -80,13 +81,21 @@ export function InsightsPage() {
                 aria-selected={active}
                 onClick={() => setRange(option.value)}
                 className={cn(
-                  'min-h-[40px] cursor-pointer rounded-lg px-4 text-sm font-semibold transition-colors',
+                  'relative min-h-[40px] cursor-pointer rounded-lg px-4 text-sm font-semibold transition-colors',
                   active
-                    ? 'bg-accent text-accent-on'
+                    ? 'text-accent-on'
                     : 'text-text-secondary hover:text-text-primary',
                 )}
               >
-                {option.label}
+                {active && (
+                  <motion.span
+                    layoutId="insights-range-active"
+                    transition={SPRING_NAV}
+                    className="absolute inset-0 rounded-lg bg-accent"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{option.label}</span>
               </button>
             );
           })}
@@ -182,7 +191,7 @@ export function InsightsPage() {
                 <TrendingUp className="h-4 w-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
               </div>
               <p className="text-stat-lg font-stat text-text-primary">
-                {data.summary.completionRate}%
+                <AnimatedNumber value={data.summary.completionRate} suffix="%" />
               </p>
               <p className="text-xs text-text-muted">
                 {range === 'week' ? 'Trong tuần này' : 'Trong tháng này'}
@@ -205,7 +214,7 @@ export function InsightsPage() {
                 />
               </div>
               <p className="text-stat-lg font-stat text-text-primary">
-                {data.summary.perfectDays}{' '}
+                <AnimatedNumber value={data.summary.perfectDays} />{' '}
                 <span className="text-sm font-medium text-text-muted">ngày</span>
               </p>
               <p className="text-xs text-text-muted">Hoàn thành trọn vẹn lịch trong ngày</p>
@@ -223,7 +232,7 @@ export function InsightsPage() {
                 <Flame className="h-4 w-4 text-streak" strokeWidth={1.75} aria-hidden="true" />
               </div>
               <p className="text-stat-lg font-stat text-text-primary">
-                {data.summary.longestStreak}{' '}
+                <AnimatedNumber value={data.summary.longestStreak} />{' '}
                 <span className="text-sm font-medium text-text-muted">ngày</span>
               </p>
               <p className="text-xs text-text-muted">Kỷ lục chuỗi ngày duy trì tốt nhất</p>
@@ -241,7 +250,7 @@ export function InsightsPage() {
                 />
               </div>
               <p className="text-stat-lg font-stat text-text-primary">
-                {data.summary.totalCompletedCheckins}
+                <AnimatedNumber value={data.summary.totalCompletedCheckins} />
               </p>
               <p className="text-xs text-text-muted">
                 Trên <span className="font-stat">{data.summary.activeHabitsCount}</span> thói quen
@@ -321,9 +330,10 @@ export function InsightsPage() {
 
                       <div className="flex h-32 w-full max-w-[44px] items-end rounded-lg bg-surface-muted p-1">
                         <motion.div
-                          initial={{ height: 0 }}
-                          animate={{ height: `${barHeight}%` }}
-                          transition={{ duration: 0.3, ease: 'easeOut' }}
+                          initial={{ scaleY: 0 }}
+                          animate={{ scaleY: 1 }}
+                          transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
+                          style={{ height: `${barHeight}%`, originY: 1 }}
                           className={cn(
                             'w-full rounded-md transition-colors',
                             bar.percentage === 0

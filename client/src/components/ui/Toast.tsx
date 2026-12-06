@@ -10,6 +10,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { SPRING_POPOVER } from '@/lib/motion';
 
 export type ToastTone = 'success' | 'error' | 'info';
 
@@ -66,10 +67,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {toasts.map((toast) => (
             <motion.div
               key={toast.id}
-              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              layout
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.98 }}
-              transition={{ duration: 0.18 }}
+              exit={{ opacity: 0, y: 8, scale: 0.97 }}
+              transition={SPRING_POPOVER}
               role={toast.tone === 'error' ? 'alert' : 'status'}
               style={{ boxShadow: 'var(--shadow-elevated)' }}
               className={cn(

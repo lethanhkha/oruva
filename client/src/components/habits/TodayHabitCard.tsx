@@ -5,6 +5,7 @@ import type { HabitWithStreakDto, TodayHabitItemDto } from '@oruva/shared';
 import { Tooltip } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatViNumber, HABIT_COLOR_META, HABIT_ICON_MAP } from '@/lib/habitVisuals';
+import { SPRING_TACTILE } from '@/lib/motion';
 
 export interface TodayHabitCardProps {
   item: TodayHabitItemDto;
@@ -287,11 +288,12 @@ export function TodayHabitCard({ item, onUpdateValue, onEditHabit }: TodayHabitC
           aria-label={`Tiến độ ${habit.name}`}
         >
           <motion.div
-            className="h-full rounded-full"
+            className="h-full origin-left rounded-full"
             initial={false}
-            animate={{ width: `${progressPercent}%` }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
+            animate={{ scaleX: progressPercent / 100 }}
+            transition={SPRING_TACTILE}
             style={{
+              width: '100%',
               backgroundColor: log.completed ? 'var(--accent-primary)' : colorMeta.cssVar,
             }}
           />

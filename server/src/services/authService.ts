@@ -143,6 +143,8 @@ export function createAuthService(options: AuthServiceOptions = {}) {
         displayName: input.displayName?.trim(),
         timezone: input.timezone,
         themePreference: input.themePreference,
+        avatarColor: input.avatarColor,
+        avatarEmoji: input.avatarEmoji,
       });
 
       if (!updated) {

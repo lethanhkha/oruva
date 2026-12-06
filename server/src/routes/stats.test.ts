@@ -43,6 +43,8 @@ function createInMemoryAuthRepository(): AuthRepository {
         displayName: input.displayName,
         timezone: input.timezone,
         themePreference: 'system',
+        avatarColor: 'emerald',
+        avatarEmoji: null,
         createdAt: now,
         updatedAt: now,
       };

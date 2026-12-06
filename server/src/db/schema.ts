@@ -23,6 +23,8 @@ export const users = pgTable(
     displayName: varchar('display_name', { length: 80 }).notNull(),
     timezone: varchar('timezone', { length: 64 }).notNull().default('Asia/Ho_Chi_Minh'),
     themePreference: varchar('theme_preference', { length: 16 }).notNull().default('system'),
+    avatarColor: varchar('avatar_color', { length: 24 }).notNull().default('emerald'),
+    avatarEmoji: varchar('avatar_emoji', { length: 16 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

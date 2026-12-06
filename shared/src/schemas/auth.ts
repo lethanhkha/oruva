@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { themePreferenceSchema } from './common.js';
+import { avatarColorSchema, themePreferenceSchema } from './common.js';
 
 export const DEFAULT_TIMEZONE = 'Asia/Ho_Chi_Minh';
 
@@ -72,12 +72,16 @@ export const updateProfileSchema = z
     displayName: displayNameFieldSchema.optional(),
     timezone: timezoneFieldSchema.optional(),
     themePreference: themePreferenceSchema.optional(),
+    avatarColor: avatarColorSchema.optional(),
+    avatarEmoji: z.string().trim().max(16, 'Biểu tượng tối đa 16 ký tự').nullable().optional(),
   })
   .refine(
     (data) =>
       data.displayName !== undefined ||
       data.timezone !== undefined ||
-      data.themePreference !== undefined,
+      data.themePreference !== undefined ||
+      data.avatarColor !== undefined ||
+      data.avatarEmoji !== undefined,
     {
       message: 'Cần cung cấp ít nhất một trường để cập nhật',
     },
@@ -104,6 +108,8 @@ export const authUserSchema = z.object({
   displayName: z.string(),
   timezone: z.string(),
   themePreference: themePreferenceSchema,
+  avatarColor: avatarColorSchema,
+  avatarEmoji: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

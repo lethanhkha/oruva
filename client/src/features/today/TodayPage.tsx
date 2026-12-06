@@ -34,6 +34,7 @@ import {
   getGreetingByHour,
   WEEKDAY_OPTIONS,
 } from '@/lib/habitVisuals';
+import { AnimatedNumber, EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motion';
 
 export interface TodayPageProps {
   onOpenCreateModal: () => void;
@@ -249,20 +250,30 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
                 className={cn(
                   'relative flex min-h-[56px] cursor-pointer flex-col items-center justify-center rounded-xl border transition-colors',
                   isSelected
-                    ? 'border-accent bg-accent text-accent-on'
+                    ? 'border-transparent text-accent-on'
                     : isFuture
                       ? 'cursor-not-allowed border-border-subtle bg-surface-muted/60 text-text-muted opacity-50'
                       : 'border-border-subtle bg-surface text-text-secondary hover:border-border-hover hover:text-text-primary',
                 )}
               >
-                <span className="text-[11px] font-semibold uppercase opacity-80">
+                {isSelected && (
+                  <motion.span
+                    layoutId="today-weekday-active"
+                    transition={SPRING_NAV}
+                    className="absolute inset-0 rounded-xl bg-accent"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10 text-[11px] font-semibold uppercase opacity-80">
                   {weekdayMeta.short}
                 </span>
-                <span className="font-stat mt-0.5 text-sm font-semibold">{dayNum}</span>
+                <span className="font-stat relative z-10 mt-0.5 text-sm font-semibold">
+                  {dayNum}
+                </span>
                 {isToday && (
                   <span
                     className={cn(
-                      'mt-0.5 h-1 w-1 rounded-full',
+                      'relative z-10 mt-0.5 h-1 w-1 rounded-full',
                       isSelected ? 'bg-accent-on' : 'bg-accent',
                     )}
                     aria-hidden="true"
@@ -454,7 +465,7 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
         </section>
 
         {/* Right column (350–380px sticky on Desktop): Daily Progress Ring + Streak Summary + Mini Heatmap */}
-        <aside aria-label="Tiến độ và chuỗi ngày" className="space-y-4 lg:sticky lg:top-6">
+        <aside aria-label="Tiến độ và chuỗi ngày" className="space-y-4 lg:sticky lg:top-[84px]">
           <Card className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-headline-md text-text-primary">
@@ -477,6 +488,15 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
             ) : (
               <div className="flex items-center gap-4">
                 <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
+                  {summary.scheduledCount > 0 && summary.percentage === 100 && (
+                    <motion.span
+                      aria-hidden="true"
+                      initial={{ scale: 0.9, opacity: 0.5 }}
+                      animate={{ scale: [1, 1.14, 1], opacity: [0.45, 0, 0.45] }}
+                      transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+                      className="absolute inset-0 rounded-full border-2 border-accent/50"
+                    />
+                  )}
                   <svg className="h-20 w-20 -rotate-90" viewBox="0 0 80 80" aria-hidden="true">
                     <circle
                       cx="40"
@@ -497,12 +517,14 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
                       strokeDasharray={RING_CIRCUMFERENCE}
                       initial={false}
                       animate={{ strokeDashoffset }}
-                      transition={{ duration: 0.35, ease: 'easeOut' }}
+                      transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
                     />
                   </svg>
-                  <span className="font-stat absolute text-lg font-semibold text-text-primary">
-                    {summary.percentage}%
-                  </span>
+                  <AnimatedNumber
+                    value={summary.percentage}
+                    suffix="%"
+                    className="font-stat absolute text-lg font-semibold text-text-primary"
+                  />
                 </div>
 
                 <div className="min-w-0">

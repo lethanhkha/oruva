@@ -4,6 +4,19 @@ export const THEME_PREFERENCES = ['system', 'light', 'dark'] as const;
 export const themePreferenceSchema = z.enum(THEME_PREFERENCES);
 export type ThemePreference = z.infer<typeof themePreferenceSchema>;
 
+export const AVATAR_COLOR_TOKENS = [
+  'emerald',
+  'teal',
+  'sky',
+  'indigo',
+  'violet',
+  'rose',
+  'amber',
+  'slate',
+] as const;
+export const avatarColorSchema = z.enum(AVATAR_COLOR_TOKENS);
+export type AvatarColorToken = z.infer<typeof avatarColorSchema>;
+
 export const HABIT_TYPES = ['boolean', 'measurable'] as const;
 export const habitTypeSchema = z.enum(HABIT_TYPES);
 export type HabitType = z.infer<typeof habitTypeSchema>;

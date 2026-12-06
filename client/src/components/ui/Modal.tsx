@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 import { cn } from '@/lib/cn';
+import { SPRING_POPOVER } from '@/lib/motion';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -101,17 +102,17 @@ export function Modal({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/45"
+            className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
             aria-hidden="true"
           />
 
           <motion.div
             ref={dialogRef}
             tabIndex={-1}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={SPRING_POPOVER}
             style={{ boxShadow: 'var(--shadow-elevated)' }}
             className={cn(
               'relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-border-subtle bg-surface focus:outline-none sm:max-w-lg sm:rounded-2xl',

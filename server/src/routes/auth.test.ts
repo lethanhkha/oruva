@@ -40,6 +40,8 @@ function createInMemoryAuthRepository(): AuthRepository & {
         displayName: input.displayName,
         timezone: input.timezone,
         themePreference: 'system',
+        avatarColor: 'emerald',
+        avatarEmoji: null,
         createdAt: now,
         updatedAt: now,
       };
@@ -55,6 +57,8 @@ function createInMemoryAuthRepository(): AuthRepository & {
         displayName: input.displayName ?? user.displayName,
         timezone: input.timezone ?? user.timezone,
         themePreference: input.themePreference ?? user.themePreference,
+        avatarColor: input.avatarColor ?? user.avatarColor,
+        avatarEmoji: input.avatarEmoji !== undefined ? input.avatarEmoji : user.avatarEmoji,
         updatedAt: new Date(),
       };
       users.set(userId, updated);
@@ -271,6 +275,8 @@ describe('Auth API Integration Tests (TC-04 .. TC-07)', () => {
         displayName: 'Thanh Khả',
         themePreference: 'dark',
         timezone: 'Asia/Tokyo',
+        avatarColor: 'indigo',
+        avatarEmoji: '🦊',
       }),
     });
     expect(patchRes.status).toBe(200);
@@ -284,6 +290,22 @@ describe('Auth API Integration Tests (TC-04 .. TC-07)', () => {
     expect(body2.user.displayName).toBe('Thanh Khả');
     expect(body2.user.themePreference).toBe('dark');
     expect(body2.user.timezone).toBe('Asia/Tokyo');
+    expect(body2.user.avatarColor).toBe('indigo');
+    expect(body2.user.avatarEmoji).toBe('🦊');
+
+    // Reset avatarEmoji về null (hiển thị chữ cái đầu)
+    const resetAvatarRes = await app.request('/api/v1/auth/me', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: `oruva_session=${device1Token}`,
+      },
+      body: JSON.stringify({ avatarEmoji: null }),
+    });
+    expect(resetAvatarRes.status).toBe(200);
+    const resetBody = (await resetAvatarRes.json()) as { user: AuthUser };
+    expect(resetBody.user.avatarEmoji).toBeNull();
+    expect(resetBody.user.avatarColor).toBe('indigo');
   });
 
   it('TC-07: Đăng xuất xóa session trong DB, clear cookie và /me trả 401', async () => {

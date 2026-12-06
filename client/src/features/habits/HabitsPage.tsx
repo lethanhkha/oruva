@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   AlertCircle,
   Archive,
@@ -24,6 +25,7 @@ import {
   HABIT_COLOR_META,
   HABIT_ICON_MAP,
 } from '@/lib/habitVisuals';
+import { SPRING_NAV, STAGGER_CONTAINER, STAGGER_ITEM } from '@/lib/motion';
 
 export interface HabitsPageProps {
   onOpenCreateModal: () => void;
@@ -105,16 +107,24 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
               aria-selected={tab === 'active'}
               onClick={() => setTab('active')}
               className={cn(
-                'inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors',
+                'relative inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors',
                 tab === 'active'
-                  ? 'bg-accent text-accent-on'
+                  ? 'text-accent-on'
                   : 'text-text-secondary hover:text-text-primary',
               )}
             >
-              <span>Đang theo dõi</span>
+              {tab === 'active' && (
+                <motion.span
+                  layoutId="habits-tab-active"
+                  transition={SPRING_NAV}
+                  className="absolute inset-0 rounded-lg bg-accent"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="relative z-10">Đang theo dõi</span>
               <span
                 className={cn(
-                  'font-stat rounded-full px-2 py-0.5 text-xs',
+                  'font-stat relative z-10 rounded-full px-2 py-0.5 text-xs',
                   tab === 'active'
                     ? 'bg-black/15 text-accent-on'
                     : 'bg-surface-muted text-text-muted',
@@ -130,16 +140,24 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
               aria-selected={tab === 'archived'}
               onClick={() => setTab('archived')}
               className={cn(
-                'inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors',
+                'relative inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors',
                 tab === 'archived'
-                  ? 'bg-accent text-accent-on'
+                  ? 'text-accent-on'
                   : 'text-text-secondary hover:text-text-primary',
               )}
             >
-              <span>Đã lưu trữ</span>
+              {tab === 'archived' && (
+                <motion.span
+                  layoutId="habits-tab-active"
+                  transition={SPRING_NAV}
+                  className="absolute inset-0 rounded-lg bg-accent"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="relative z-10">Đã lưu trữ</span>
               <span
                 className={cn(
-                  'font-stat rounded-full px-2 py-0.5 text-xs',
+                  'font-stat relative z-10 rounded-full px-2 py-0.5 text-xs',
                   tab === 'archived'
                     ? 'bg-black/15 text-accent-on'
                     : 'bg-surface-muted text-text-muted',
@@ -251,14 +269,21 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
 
       {/* 4. Populated List (3 columns on wide Desktop) */}
       {!currentQuery.isPending && !currentQuery.isError && habits.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <motion.div
+          key={tab}
+          variants={STAGGER_CONTAINER}
+          initial="hidden"
+          animate="visible"
+          className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+        >
           {habits.map((habit) => {
             const colorMeta = HABIT_COLOR_META[habit.colorToken];
             const Icon = HABIT_ICON_MAP[habit.iconName].icon;
             const unitSuffix = habit.unit ? ` ${habit.unit}` : '';
 
             return (
-              <Card key={habit.id} interactive className="flex flex-col justify-between gap-4">
+              <motion.div key={habit.id} variants={STAGGER_ITEM}>
+                <Card interactive className="flex h-full flex-col justify-between gap-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
                     <span
@@ -360,10 +385,11 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
                     </Button>
                   </div>
                 </div>
-              </Card>
+                </Card>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       )}
 
       {/* Permanent Delete Confirmation Modal */}

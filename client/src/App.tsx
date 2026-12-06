@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MotionConfig } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import type { HabitWithStreakDto } from '@oruva/shared';
 import { AuthThemeSync } from '@/api/auth';
 import { HabitFormModal } from '@/components/habits/HabitFormModal';
@@ -10,13 +10,15 @@ import { ToastProvider } from '@/components/ui';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { GuestRoute, ProtectedRoute } from '@/features/auth/RouteGuards';
+import { GuidePage } from '@/features/guide/GuidePage';
 import { HabitDetailPage } from '@/features/habits/HabitDetailPage';
 import { HabitsPage } from '@/features/habits/HabitsPage';
-import { GuidePage } from '@/features/guide/GuidePage';
 import { InsightsPage } from '@/features/insights/InsightsPage';
+import { ProfilePage } from '@/features/profile/ProfilePage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { TodayPage } from '@/features/today/TodayPage';
 import { ThemeProvider } from '@/hooks/useTheme';
+import { PAGE_VARIANTS } from '@/lib/motion';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,6 +28,48 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+interface AnimatedRoutesProps {
+  onOpenCreateModal: () => void;
+  onEditHabit: (habit: HabitWithStreakDto) => void;
+}
+
+function AnimatedRoutes({ onOpenCreateModal, onEditHabit }: AnimatedRoutesProps) {
+  const location = useLocation();
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={location.pathname}
+        variants={PAGE_VARIANTS}
+        initial="initial"
+        animate="animate"
+        exit="exit"
+      >
+        <Routes location={location}>
+          <Route
+            path="/"
+            element={
+              <TodayPage onOpenCreateModal={onOpenCreateModal} onEditHabit={onEditHabit} />
+            }
+          />
+          <Route path="/insights" element={<InsightsPage />} />
+          <Route
+            path="/habits"
+            element={
+              <HabitsPage onOpenCreateModal={onOpenCreateModal} onEditHabit={onEditHabit} />
+            }
+          />
+          <Route path="/habits/:id" element={<HabitDetailPage onEditHabit={onEditHabit} />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/guide" element={<GuidePage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
 
 export function App() {
   const [habitModalOpen, setHabitModalOpen] = useState(false);
@@ -76,34 +120,10 @@ export function App() {
                   element={
                     <ProtectedRoute>
                       <AppShell onCreateHabit={openCreateModal}>
-                        <Routes>
-                          <Route
-                            path="/"
-                            element={
-                              <TodayPage
-                                onOpenCreateModal={openCreateModal}
-                                onEditHabit={openEditModal}
-                              />
-                            }
-                          />
-                          <Route path="/insights" element={<InsightsPage />} />
-                          <Route
-                            path="/habits"
-                            element={
-                              <HabitsPage
-                                onOpenCreateModal={openCreateModal}
-                                onEditHabit={openEditModal}
-                              />
-                            }
-                          />
-                          <Route
-                            path="/habits/:id"
-                            element={<HabitDetailPage onEditHabit={openEditModal} />}
-                          />
-                          <Route path="/settings" element={<SettingsPage />} />
-                          <Route path="/guide" element={<GuidePage />} />
-                          <Route path="*" element={<Navigate to="/" replace />} />
-                        </Routes>
+                        <AnimatedRoutes
+                          onOpenCreateModal={openCreateModal}
+                          onEditHabit={openEditModal}
+                        />
 
                         <HabitFormModal
                           open={habitModalOpen}

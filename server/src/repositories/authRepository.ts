@@ -1,5 +1,10 @@
 import { and, eq, ne } from 'drizzle-orm';
-import type { AuthUser, ThemePreference } from '@oruva/shared';
+import {
+  AVATAR_COLOR_TOKENS,
+  type AuthUser,
+  type AvatarColorToken,
+  type ThemePreference,
+} from '@oruva/shared';
 import { getDb } from '../db/client.js';
 import { sessions, users } from '../db/schema.js';
 
@@ -10,6 +15,8 @@ export type StoredUser = {
   displayName: string;
   timezone: string;
   themePreference: ThemePreference;
+  avatarColor: AvatarColorToken;
+  avatarEmoji: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -38,6 +45,8 @@ export interface AuthRepository {
       displayName?: string;
       timezone?: string;
       themePreference?: ThemePreference;
+      avatarColor?: AvatarColorToken;
+      avatarEmoji?: string | null;
     },
   ): Promise<StoredUser | null>;
   updateUserPassword(userId: string, passwordHash: string): Promise<void>;
@@ -62,6 +71,22 @@ function normalizeTheme(value: string): ThemePreference {
   return 'system';
 }
 
+function normalizeAvatarColor(value: string): AvatarColorToken {
+  if ((AVATAR_COLOR_TOKENS as readonly string[]).includes(value)) {
+    return value as AvatarColorToken;
+  }
+  return 'emerald';
+}
+
+function toStoredUser(row: typeof users.$inferSelect): StoredUser {
+  return {
+    ...row,
+    themePreference: normalizeTheme(row.themePreference),
+    avatarColor: normalizeAvatarColor(row.avatarColor),
+    avatarEmoji: row.avatarEmoji ?? null,
+  };
+}
+
 export function toAuthUser(user: StoredUser): AuthUser {
   return {
     id: user.id,
@@ -69,6 +94,8 @@ export function toAuthUser(user: StoredUser): AuthUser {
     displayName: user.displayName,
     timezone: user.timezone,
     themePreference: user.themePreference,
+    avatarColor: user.avatarColor,
+    avatarEmoji: user.avatarEmoji,
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };
@@ -81,7 +108,7 @@ export function createDrizzleAuthRepository(): AuthRepository {
       const rows = await db.select().from(users).where(eq(users.email, email)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { ...row, themePreference: normalizeTheme(row.themePreference) };
+      return toStoredUser(row);
     },
 
     async findUserById(id) {
@@ -89,7 +116,7 @@ export function createDrizzleAuthRepository(): AuthRepository {
       const rows = await db.select().from(users).where(eq(users.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { ...row, themePreference: normalizeTheme(row.themePreference) };
+      return toStoredUser(row);
     },
 
     async createUser(input) {
@@ -107,7 +134,7 @@ export function createDrizzleAuthRepository(): AuthRepository {
       if (!row) {
         throw new Error('Không thể tạo tài khoản mới');
       }
-      return { ...row, themePreference: normalizeTheme(row.themePreference) };
+      return toStoredUser(row);
     },
 
     async updateUserProfile(userId, input) {
@@ -118,6 +145,8 @@ export function createDrizzleAuthRepository(): AuthRepository {
       if (input.displayName !== undefined) updates.displayName = input.displayName;
       if (input.timezone !== undefined) updates.timezone = input.timezone;
       if (input.themePreference !== undefined) updates.themePreference = input.themePreference;
+      if (input.avatarColor !== undefined) updates.avatarColor = input.avatarColor;
+      if (input.avatarEmoji !== undefined) updates.avatarEmoji = input.avatarEmoji;
 
       const rows = await db
         .update(users)
@@ -126,7 +155,7 @@ export function createDrizzleAuthRepository(): AuthRepository {
         .returning();
       const row = rows[0];
       if (!row) return null;
-      return { ...row, themePreference: normalizeTheme(row.themePreference) };
+      return toStoredUser(row);
     },
 
     async updateUserPassword(userId, passwordHash) {
@@ -168,10 +197,7 @@ export function createDrizzleAuthRepository(): AuthRepository {
       if (!row) return null;
       return {
         session: row.session,
-        user: {
-          ...row.user,
-          themePreference: normalizeTheme(row.user.themePreference),
-        },
+        user: toStoredUser(row.user),
       };
     },
 
