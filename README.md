@@ -123,3 +123,4 @@ Chi tiết quy trình vận hành, sao lưu và xử lý sự cố xem tại [do
 - [04-implementation-plan.md](docs/04-implementation-plan.md) — Kế hoạch triển khai & Ma trận nghiệm thu
 - [05-qa-report.md](docs/05-qa-report.md) — Báo cáo kiểm thử toàn diện (Pha 6)
 - [06-operations-maintenance.md](docs/06-operations-maintenance.md) — Tài liệu vận hành & bảo trì VPS (Pha 8)
+- [07-roadmap-v1.1-v1.2.md](docs/07-roadmap-v1.1-v1.2.md) — Lộ trình phát triển v1.1 – v1.2
