@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, lte, ne } from 'drizzle-orm';
 import {
   AVATAR_COLOR_TOKENS,
   type AuthUser,
@@ -62,6 +62,9 @@ export interface AuthRepository {
   ): Promise<{ session: StoredSession; user: StoredUser } | null>;
   deleteSessionByTokenHash(tokenHash: string): Promise<void>;
   deleteOtherSessionsForUser(userId: string, keepSessionId: string): Promise<void>;
+  listActiveSessionsForUser(userId: string, now?: Date): Promise<StoredSession[]>;
+  deleteSessionByIdForUser(userId: string, sessionId: string): Promise<boolean>;
+  deleteExpiredSessions(now?: Date): Promise<number>;
 }
 
 function normalizeTheme(value: string): ThemePreference {
@@ -211,6 +214,33 @@ export function createDrizzleAuthRepository(): AuthRepository {
       await db
         .delete(sessions)
         .where(and(eq(sessions.userId, userId), ne(sessions.id, keepSessionId)));
+    },
+
+    async listActiveSessionsForUser(userId, now = new Date()) {
+      const db = getDb();
+      return db
+        .select()
+        .from(sessions)
+        .where(and(eq(sessions.userId, userId), gt(sessions.expiresAt, now)))
+        .orderBy(desc(sessions.createdAt));
+    },
+
+    async deleteSessionByIdForUser(userId, sessionId) {
+      const db = getDb();
+      const rows = await db
+        .delete(sessions)
+        .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)))
+        .returning({ id: sessions.id });
+      return rows.length > 0;
+    },
+
+    async deleteExpiredSessions(now = new Date()) {
+      const db = getDb();
+      const rows = await db
+        .delete(sessions)
+        .where(lte(sessions.expiresAt, now))
+        .returning({ id: sessions.id });
+      return rows.length;
     },
   };
 }

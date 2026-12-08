@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AuthSessionDto,
   AuthUser,
   ChangePasswordInput,
   LoginInput,
@@ -11,6 +12,7 @@ import { ApiError, apiFetch } from './http';
 import { useTheme } from '@/hooks/useTheme';
 
 export const AUTH_QUERY_KEY = ['auth', 'me'] as const;
+export const AUTH_SESSIONS_QUERY_KEY = ['auth', 'sessions'] as const;
 
 async function fetchCurrentUser(): Promise<AuthUser | null> {
   try {
@@ -90,12 +92,53 @@ export function useUpdateProfile() {
 }
 
 export function useChangePassword() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: ChangePasswordInput) =>
       apiFetch<{ ok: true }>('/api/v1/auth/change-password', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: AUTH_SESSIONS_QUERY_KEY });
+    },
+  });
+}
+
+export function useAuthSessions() {
+  return useQuery({
+    queryKey: AUTH_SESSIONS_QUERY_KEY,
+    queryFn: async () => {
+      const data = await apiFetch<{ sessions: AuthSessionDto[] }>('/api/v1/auth/sessions');
+      return data.sessions;
+    },
+    staleTime: 30_000,
+  });
+}
+
+export function useRevokeSession() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) =>
+      apiFetch<{ ok: true }>(`/api/v1/auth/sessions/${sessionId}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: AUTH_SESSIONS_QUERY_KEY });
+    },
+  });
+}
+
+export function useRevokeOtherSessions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ ok: true }>('/api/v1/auth/sessions', {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: AUTH_SESSIONS_QUERY_KEY });
+    },
   });
 }
 

@@ -1,7 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { KeyRound, LogOut, Sparkles, User } from 'lucide-react';
+import {
+  KeyRound,
+  LogOut,
+  Monitor,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  User,
+} from 'lucide-react';
 import {
   AVATAR_COLOR_TOKENS,
   changePasswordSchema,
@@ -9,9 +18,12 @@ import {
   type AvatarColorToken,
 } from '@oruva/shared';
 import {
+  useAuthSessions,
   useAuthUser,
   useChangePassword,
   useLogout,
+  useRevokeOtherSessions,
+  useRevokeSession,
   useUpdateProfile,
 } from '@/api/auth';
 import { ApiError } from '@/api/http';
@@ -20,10 +32,12 @@ import {
   Button,
   Card,
   Input,
+  Skeleton,
   UserAvatar,
   useToast,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { parseUserAgent } from '@/lib/deviceLabel';
 import { SPRING_TACTILE } from '@/lib/motion';
 
 const AVATAR_EMOJIS = [
@@ -49,6 +63,11 @@ export function ProfilePage() {
   const updateProfileMutation = useUpdateProfile();
   const changePasswordMutation = useChangePassword();
   const logoutMutation = useLogout();
+  const sessionsQuery = useAuthSessions();
+  const revokeSessionMutation = useRevokeSession();
+  const revokeOtherSessionsMutation = useRevokeOtherSessions();
+
+  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
 
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [displayNameError, setDisplayNameError] = useState<string | undefined>();
@@ -160,6 +179,41 @@ export function ProfilePage() {
       showToast({ tone: 'error', message: 'Không thể đăng xuất. Vui lòng thử lại.' });
     }
   };
+
+  const handleRevokeSession = async (sessionId: string, deviceLabel: string) => {
+    setRevokingSessionId(sessionId);
+    try {
+      await revokeSessionMutation.mutateAsync(sessionId);
+      showToast({ tone: 'success', message: `Đã đăng xuất khỏi ${deviceLabel}.` });
+    } catch (error) {
+      const msg =
+        error instanceof ApiError
+          ? error.message
+          : 'Không thể đăng xuất thiết bị này. Vui lòng thử lại.';
+      showToast({ tone: 'error', message: msg });
+    } finally {
+      setRevokingSessionId(null);
+    }
+  };
+
+  const handleRevokeOtherSessions = async () => {
+    try {
+      await revokeOtherSessionsMutation.mutateAsync();
+      showToast({
+        tone: 'success',
+        message: 'Đã đăng xuất khỏi tất cả các thiết bị khác.',
+      });
+    } catch (error) {
+      const msg =
+        error instanceof ApiError
+          ? error.message
+          : 'Không thể đăng xuất các thiết bị khác. Vui lòng thử lại.';
+      showToast({ tone: 'error', message: msg });
+    }
+  };
+
+  const activeSessions = sessionsQuery.data ?? [];
+  const otherSessionsCount = activeSessions.filter((s) => !s.isCurrent).length;
 
   return (
     <div className="w-full space-y-5">
@@ -376,6 +430,115 @@ export function ProfilePage() {
                 </Button>
               </div>
             </form>
+          </Card>
+
+          <Card padding="lg" className="space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="h-5 w-5 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <div>
+                  <h2 className="text-headline-md text-text-primary">Thiết bị đang đăng nhập</h2>
+                  <p className="text-xs text-text-secondary">
+                    Quản lý các phiên đang hoạt động trên tài khoản của bạn.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {sessionsQuery.isPending && !sessionsQuery.data && (
+              <div className="space-y-2.5">
+                {Array.from({ length: 2 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center gap-3 rounded-xl border border-border-subtle p-3"
+                  >
+                    <Skeleton className="h-9 w-9 rounded-xl" />
+                    <div className="flex-1 space-y-1.5">
+                      <Skeleton className="h-4 w-40" />
+                      <Skeleton className="h-3 w-28" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {sessionsQuery.isError && !sessionsQuery.data && (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger-soft p-3">
+                <p className="text-xs font-medium text-danger">
+                  Không thể tải danh sách thiết bị đang đăng nhập.
+                </p>
+                <Button variant="secondary" size="sm" onClick={() => void sessionsQuery.refetch()}>
+                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Thử lại</span>
+                </Button>
+              </div>
+            )}
+
+            {sessionsQuery.data && (
+              <div className="space-y-2.5">
+                {activeSessions.map((session) => {
+                  const device = parseUserAgent(session.userAgent);
+                  const DeviceIcon = device.kind === 'mobile' ? Smartphone : Monitor;
+                  const createdLabel = new Intl.DateTimeFormat('vi-VN', {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  }).format(new Date(session.createdAt));
+
+                  return (
+                    <div
+                      key={session.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-text-secondary">
+                          <DeviceIcon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate text-sm font-semibold text-text-primary">
+                              {device.label}
+                            </p>
+                            {session.isCurrent && (
+                              <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">
+                                Thiết bị này
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-stat mt-0.5 text-xs text-text-muted">
+                            Đăng nhập lúc {createdLabel}
+                          </p>
+                        </div>
+                      </div>
+
+                      {!session.isCurrent && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          loading={revokingSessionId === session.id}
+                          onClick={() => void handleRevokeSession(session.id, device.label)}
+                          className="shrink-0 text-text-secondary hover:bg-danger-soft hover:text-danger"
+                        >
+                          Đăng xuất
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {otherSessionsCount > 0 && (
+                  <div className="flex justify-end pt-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={revokeOtherSessionsMutation.isPending}
+                      onClick={() => void handleRevokeOtherSessions()}
+                    >
+                      Đăng xuất tất cả thiết bị khác ({otherSessionsCount})
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
           </Card>
 
           <Card

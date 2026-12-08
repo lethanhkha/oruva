@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type {
+  AuthSessionDto,
   AuthUser,
   ChangePasswordInput,
   LoginInput,
@@ -174,6 +175,52 @@ export function createAuthService(options: AuthServiceOptions = {}) {
       const nextHash = await bcrypt.hash(input.newPassword, bcryptRounds);
       await repo.updateUserPassword(userId, nextHash);
       await repo.deleteOtherSessionsForUser(userId, currentSessionId);
+    },
+
+    async listSessions(userId: string, currentSessionId: string): Promise<AuthSessionDto[]> {
+      const activeSessions = await repo.listActiveSessionsForUser(userId, new Date());
+      const mapped: AuthSessionDto[] = activeSessions.map((session) => ({
+        id: session.id,
+        userAgent: session.userAgent,
+        isCurrent: session.id === currentSessionId,
+        createdAt: session.createdAt.toISOString(),
+        expiresAt: session.expiresAt.toISOString(),
+      }));
+
+      // Đưa phiên hiện tại lên đầu danh sách, giữ thứ tự mới nhất trước cho các phiên còn lại
+      return mapped.sort((a, b) => {
+        if (a.isCurrent !== b.isCurrent) {
+          return a.isCurrent ? -1 : 1;
+        }
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+    },
+
+    async revokeSession(
+      userId: string,
+      currentSessionId: string,
+      targetSessionId: string,
+    ): Promise<void> {
+      if (targetSessionId === currentSessionId) {
+        throw new AppError(
+          400,
+          'CANNOT_REVOKE_CURRENT_SESSION',
+          'Không thể thu hồi phiên hiện tại, vui lòng dùng nút Đăng xuất',
+        );
+      }
+
+      const deleted = await repo.deleteSessionByIdForUser(userId, targetSessionId);
+      if (!deleted) {
+        throw new AppError(404, 'SESSION_NOT_FOUND', 'Không tìm thấy phiên đăng nhập');
+      }
+    },
+
+    async revokeOtherSessions(userId: string, currentSessionId: string): Promise<void> {
+      await repo.deleteOtherSessionsForUser(userId, currentSessionId);
+    },
+
+    async cleanupExpiredSessions(): Promise<number> {
+      return repo.deleteExpiredSessions(new Date());
     },
   };
 }

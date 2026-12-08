@@ -114,3 +114,12 @@ export const authUserSchema = z.object({
   updatedAt: z.string(),
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
+
+export const authSessionSchema = z.object({
+  id: z.string().uuid(),
+  userAgent: z.string().nullable(),
+  isCurrent: z.boolean(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+});
+export type AuthSessionDto = z.infer<typeof authSessionSchema>;

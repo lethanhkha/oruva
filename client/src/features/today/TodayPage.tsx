@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import {
   addDaysToDateString,
-  getDateStringInTimezone,
   getIsoWeekday,
   getWeekDateStrings,
   type HabitWithStreakDto,
@@ -27,6 +26,7 @@ import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGr
 import { QuickTemplateChips } from '@/components/habits/QuickTemplateChips';
 import { TodayHabitCard } from '@/components/habits/TodayHabitCard';
 import { Button, Card, Skeleton, Tooltip, useToast } from '@/components/ui';
+import { useTodayDate } from '@/hooks/useTodayDate';
 import { cn } from '@/lib/cn';
 import {
   formatVietnameseFullDate,
@@ -82,12 +82,19 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
   const { showToast } = useToast();
 
   const userTimezone = user?.timezone ?? 'Asia/Ho_Chi_Minh';
-  const todayDate = useMemo(
-    () => getDateStringInTimezone(new Date(), userTimezone),
-    [userTimezone],
-  );
+  const todayDate = useTodayDate(userTimezone);
 
   const [selectedDate, setSelectedDate] = useState<string>(todayDate);
+  const prevTodayRef = useRef<string>(todayDate);
+
+  useEffect(() => {
+    if (prevTodayRef.current !== todayDate) {
+      if (selectedDate === prevTodayRef.current) {
+        setSelectedDate(todayDate);
+      }
+      prevTodayRef.current = todayDate;
+    }
+  }, [todayDate, selectedDate]);
   const [showOtherHabits, setShowOtherHabits] = useState(false);
 
   const todayQuery = useToday(selectedDate);

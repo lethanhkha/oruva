@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
+import { z } from 'zod';
 import {
   changePasswordSchema,
   loginSchema,
@@ -18,6 +19,8 @@ export type AuthRouteDeps = {
   secureCookie?: boolean;
   rateLimit?: Partial<RateLimitOptions>;
 };
+
+const sessionIdParamSchema = z.string().uuid('Mã phiên đăng nhập không hợp lệ');
 
 async function readJsonBody(request: Request): Promise<unknown> {
   try {
@@ -115,6 +118,34 @@ export function createAuthRoutes(deps: AuthRouteDeps = {}) {
     const parsed = changePasswordSchema.parse(body);
 
     await authService.changePassword(user.id, sessionId, parsed);
+    return c.json({ ok: true }, 200);
+  });
+
+  router.get('/sessions', requireAuth, async (c) => {
+    const user = c.get('user');
+    const sessionId = c.get('sessionId');
+
+    const sessions = await authService.listSessions(user.id, sessionId);
+    return c.json({ sessions }, 200);
+  });
+
+  router.delete('/sessions/:id', requireAuth, async (c) => {
+    const user = c.get('user');
+    const sessionId = c.get('sessionId');
+    const parsedId = sessionIdParamSchema.safeParse(c.req.param('id'));
+    if (!parsedId.success) {
+      throw new AppError(400, 'INVALID_SESSION_ID', 'Mã phiên đăng nhập không hợp lệ');
+    }
+
+    await authService.revokeSession(user.id, sessionId, parsedId.data);
+    return c.json({ ok: true }, 200);
+  });
+
+  router.delete('/sessions', requireAuth, async (c) => {
+    const user = c.get('user');
+    const sessionId = c.get('sessionId');
+
+    await authService.revokeOtherSessions(user.id, sessionId);
     return c.json({ ok: true }, 200);
   });
 

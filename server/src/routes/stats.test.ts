@@ -98,6 +98,30 @@ function createInMemoryAuthRepository(): AuthRepository {
         }
       }
     },
+    async listActiveSessionsForUser(userId, now = new Date()) {
+      return Array.from(sessions.values()).filter(
+        (s) => s.userId === userId && s.expiresAt.getTime() > now.getTime(),
+      );
+    },
+    async deleteSessionByIdForUser(userId, sessionId) {
+      for (const [hash, session] of sessions.entries()) {
+        if (session.userId === userId && session.id === sessionId) {
+          sessions.delete(hash);
+          return true;
+        }
+      }
+      return false;
+    },
+    async deleteExpiredSessions(now = new Date()) {
+      let count = 0;
+      for (const [hash, session] of sessions.entries()) {
+        if (session.expiresAt.getTime() <= now.getTime()) {
+          sessions.delete(hash);
+          count += 1;
+        }
+      }
+      return count;
+    },
   };
 }
 

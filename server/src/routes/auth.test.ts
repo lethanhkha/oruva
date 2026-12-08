@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { AuthUser } from '@oruva/shared';
+import type { AuthSessionDto, AuthUser } from '@oruva/shared';
 import { createApp } from '../app.js';
 import type {
   AuthRepository,
@@ -102,6 +102,37 @@ function createInMemoryAuthRepository(): AuthRepository & {
           sessions.delete(hash);
         }
       }
+    },
+
+    async listActiveSessionsForUser(userId, now = new Date()) {
+      const result: StoredSession[] = [];
+      for (const session of sessions.values()) {
+        if (session.userId === userId && session.expiresAt.getTime() > now.getTime()) {
+          result.push(session);
+        }
+      }
+      return result.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    },
+
+    async deleteSessionByIdForUser(userId, sessionId) {
+      for (const [hash, session] of sessions.entries()) {
+        if (session.userId === userId && session.id === sessionId) {
+          sessions.delete(hash);
+          return true;
+        }
+      }
+      return false;
+    },
+
+    async deleteExpiredSessions(now = new Date()) {
+      let removed = 0;
+      for (const [hash, session] of sessions.entries()) {
+        if (session.expiresAt.getTime() <= now.getTime()) {
+          sessions.delete(hash);
+          removed += 1;
+        }
+      }
+      return removed;
     },
   };
 }
@@ -384,5 +415,144 @@ describe('Auth API Integration Tests (TC-04 .. TC-07)', () => {
       headers: { Cookie: `oruva_session=${session2}` },
     });
     expect(me2.status).toBe(401);
+  });
+
+  it('Quản lý phiên đang hoạt động: liệt kê đúng thứ tự, lọc phiên hết hạn và thu hồi từng phiên hoặc tất cả phiên khác', async () => {
+    const { app, repo } = setupTestApp();
+
+    const regRes = await app.request('/api/v1/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'user-agent': 'Desktop Chrome' },
+      body: JSON.stringify({
+        email: 'devices@oruva.vn',
+        password: 'DevicePassword123',
+        displayName: 'Thiết Bị',
+      }),
+    });
+    const session1 = extractSessionCookie(regRes);
+    const { user: userA } = (await regRes.json()) as { user: AuthUser };
+
+    const login2Res = await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'user-agent': 'iPhone Safari' },
+      body: JSON.stringify({
+        email: 'devices@oruva.vn',
+        password: 'DevicePassword123',
+      }),
+    });
+    const session2 = extractSessionCookie(login2Res);
+
+    const login3Res = await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'user-agent': 'Android Firefox' },
+      body: JSON.stringify({
+        email: 'devices@oruva.vn',
+        password: 'DevicePassword123',
+      }),
+    });
+    const session3 = extractSessionCookie(login3Res);
+
+    // Chèn thêm 1 session đã hết hạn để kiểm tra bộ lọc & dọn dẹp
+    repo.sessions.set('expired-hash', {
+      id: crypto.randomUUID(),
+      userId: userA.id,
+      tokenHash: 'expired-hash',
+      userAgent: 'Old Browser',
+      expiresAt: new Date(Date.now() - 60_000),
+      createdAt: new Date(Date.now() - 120_000),
+    });
+
+    // Liệt kê phiên từ thiết bị 1: chỉ trả 3 phiên còn hạn và phiên hiện tại đứng đầu
+    const listRes = await app.request('/api/v1/auth/sessions', {
+      headers: { Cookie: `oruva_session=${session1}` },
+    });
+    expect(listRes.status).toBe(200);
+    const listBody = (await listRes.json()) as { sessions: AuthSessionDto[] };
+    expect(listBody.sessions).toHaveLength(3);
+    expect(listBody.sessions[0]?.isCurrent).toBe(true);
+    expect(listBody.sessions[0]?.userAgent).toBe('Desktop Chrome');
+
+    // Không thể tự thu hồi phiên hiện tại qua DELETE /sessions/:id
+    const selfRevokeRes = await app.request(`/api/v1/auth/sessions/${listBody.sessions[0]!.id}`, {
+      method: 'DELETE',
+      headers: { Cookie: `oruva_session=${session1}` },
+    });
+    expect(selfRevokeRes.status).toBe(400);
+    const selfRevokeBody = (await selfRevokeRes.json()) as { error: { code: string } };
+    expect(selfRevokeBody.error.code).toBe('CANNOT_REVOKE_CURRENT_SESSION');
+
+    // ID không phải UUID -> 400 INVALID_SESSION_ID
+    const invalidIdRes = await app.request('/api/v1/auth/sessions/not-a-uuid', {
+      method: 'DELETE',
+      headers: { Cookie: `oruva_session=${session1}` },
+    });
+    expect(invalidIdRes.status).toBe(400);
+    const invalidIdBody = (await invalidIdRes.json()) as { error: { code: string } };
+    expect(invalidIdBody.error.code).toBe('INVALID_SESSION_ID');
+
+    // Thu hồi riêng phiên iPhone Safari (session2)
+    const iphoneSession = listBody.sessions.find((s) => s.userAgent === 'iPhone Safari')!;
+    const revokeOneRes = await app.request(`/api/v1/auth/sessions/${iphoneSession.id}`, {
+      method: 'DELETE',
+      headers: { Cookie: `oruva_session=${session1}` },
+    });
+    expect(revokeOneRes.status).toBe(200);
+
+    const me2 = await app.request('/api/v1/auth/me', {
+      headers: { Cookie: `oruva_session=${session2}` },
+    });
+    expect(me2.status).toBe(401);
+
+    // User B không thể thu hồi phiên của User A (trả 404 SESSION_NOT_FOUND)
+    const userBReg = await app.request('/api/v1/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'userb@oruva.vn',
+        password: 'UserBPassword123',
+        displayName: 'User B',
+      }),
+    });
+    const tokenB = extractSessionCookie(userBReg);
+    const androidSession = listBody.sessions.find((s) => s.userAgent === 'Android Firefox')!;
+    const crossRevokeRes = await app.request(`/api/v1/auth/sessions/${androidSession.id}`, {
+      method: 'DELETE',
+      headers: { Cookie: `oruva_session=${tokenB}` },
+    });
+    expect(crossRevokeRes.status).toBe(404);
+    const crossBody = (await crossRevokeRes.json()) as { error: { code: string } };
+    expect(crossBody.error.code).toBe('SESSION_NOT_FOUND');
+
+    // Thu hồi toàn bộ các phiên khác từ thiết bị 1 -> session3 bị đá, session1 vẫn sống
+    const revokeAllOtherRes = await app.request('/api/v1/auth/sessions', {
+      method: 'DELETE',
+      headers: { Cookie: `oruva_session=${session1}` },
+    });
+    expect(revokeAllOtherRes.status).toBe(200);
+
+    const me1After = await app.request('/api/v1/auth/me', {
+      headers: { Cookie: `oruva_session=${session1}` },
+    });
+    expect(me1After.status).toBe(200);
+
+    const me3After = await app.request('/api/v1/auth/me', {
+      headers: { Cookie: `oruva_session=${session3}` },
+    });
+    expect(me3After.status).toBe(401);
+
+    // Chèn thêm 1 session đã hết hạn để kiểm tra dọn phiên hết hạn
+    repo.sessions.set('expired-hash-2', {
+      id: crypto.randomUUID(),
+      userId: userA.id,
+      tokenHash: 'expired-hash-2',
+      userAgent: 'Expired Browser',
+      expiresAt: new Date(Date.now() - 60_000),
+      createdAt: new Date(Date.now() - 120_000),
+    });
+
+    const authService = createAuthService({ repo, bcryptRounds: 4 });
+    const removedCount = await authService.cleanupExpiredSessions();
+    expect(removedCount).toBe(1);
+    expect(repo.sessions.has('expired-hash-2')).toBe(false);
   });
 });
