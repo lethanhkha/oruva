@@ -147,6 +147,13 @@ export const upsertHabitLogSchema = z.object({
     .finite('Giá trị check-in phải là số hữu hạn')
     .min(0, 'Giá trị check-in không được âm')
     .max(10_000_000, 'Giá trị check-in quá lớn'),
+  note: z
+    .string()
+    .trim()
+    .max(240, 'Ghi chú tối đa 240 ký tự')
+    .nullable()
+    .optional()
+    .transform((val) => (val === undefined ? undefined : val && val.length > 0 ? val : null)),
 });
 export type UpsertHabitLogInput = z.infer<typeof upsertHabitLogSchema>;
 
@@ -184,6 +191,7 @@ export interface HabitLogDto {
   value: number;
   targetSnapshot: number;
   completed: boolean;
+  note: string | null;
   updatedAt: string;
 }
 
@@ -194,6 +202,7 @@ export interface TodayHabitItemDto {
     value: number;
     targetSnapshot: number;
     completed: boolean;
+    note: string | null;
     updatedAt: string | null;
   };
 }

@@ -231,6 +231,7 @@ function createInMemoryHabitRepository(): HabitRepository {
         value: input.value,
         targetSnapshot: input.targetSnapshot,
         completed: input.completed,
+        note: input.note !== undefined ? input.note : (existing?.note ?? null),
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       };
@@ -403,15 +404,15 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
     const habit = ((await createRes.json()) as { habit: HabitWithStreakDto }).habit;
 
     // 2026-12-02: 10/20 (50% -> level 2), 2026-12-03: 20/20 (100% -> level 4), 2026-12-04: 25/20 (100% -> level 4)
-    for (const [date, value] of [
-      ['2026-12-02', 10],
-      ['2026-12-03', 20],
-      ['2026-12-04', 25],
+    for (const [date, value, note] of [
+      ['2026-12-02', 10, 'Đọc buổi tối'],
+      ['2026-12-03', 20, undefined],
+      ['2026-12-04', 25, 'Hoàn thành sớm'],
     ] as const) {
       await app.request(`/api/v1/habits/${habit.id}/logs/${date}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Cookie: cookieA },
-        body: JSON.stringify({ value }),
+        body: JSON.stringify(note !== undefined ? { value, note } : { value }),
       });
     }
 
@@ -432,6 +433,13 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
     expect(partialCell?.percentage).toBe(50);
     expect(partialCell?.level).toBe(2);
     expect(partialCell?.completed).toBe(false);
+    expect(partialCell?.note).toBe('Đọc buổi tối');
+
+    expect(detail.recentNotes).toHaveLength(2);
+    expect(detail.recentNotes[0]?.logDate).toBe('2026-12-04');
+    expect(detail.recentNotes[0]?.note).toBe('Hoàn thành sớm');
+    expect(detail.recentNotes[1]?.logDate).toBe('2026-12-02');
+    expect(detail.recentNotes[1]?.note).toBe('Đọc buổi tối');
 
     // User B cannot access User A's habit stats
     const forbiddenRes = await app.request(`/api/v1/stats/habits/${habit.id}`, {

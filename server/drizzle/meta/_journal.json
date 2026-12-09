@@ -15,6 +15,13 @@
       "when": 1796535488340,
       "tag": "0001_aromatic_ikaris",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796817383953,
+      "tag": "0002_conscious_solo",
+      "breakpoints": true
     }
   ]
 }

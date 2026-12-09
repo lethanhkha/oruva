@@ -43,6 +43,16 @@ export interface HabitHeatmapDayDto {
   targetSnapshot: number;
   percentage: number;
   level: HeatmapLevel;
+  note: string | null;
+}
+
+export interface HabitNoteItemDto {
+  logDate: string;
+  value: number;
+  targetSnapshot: number;
+  completed: boolean;
+  note: string;
+  updatedAt: string;
 }
 
 export interface StatsDailySeriesItemDto {
@@ -92,4 +102,5 @@ export interface HabitStatsResponseDto {
   scheduledDays30d: number;
   totalCompletedDays: number;
   heatmap: HabitHeatmapDayDto[];
+  recentNotes: HabitNoteItemDto[];
 }

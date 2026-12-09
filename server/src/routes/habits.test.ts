@@ -230,6 +230,7 @@ function createInMemoryHabitRepository(): HabitRepository {
         value: input.value,
         targetSnapshot: input.targetSnapshot,
         completed: input.completed,
+        note: input.note !== undefined ? input.note : (existing?.note ?? null),
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       };
@@ -656,5 +657,73 @@ describe('Habits CRUD & Today Check-in API (Slice 2 + Slice 3)', () => {
       })
     ).json()) as TodayResponseDto;
     expect(todayAfter.scheduledHabits[0]?.log.targetSnapshot).toBe(20);
+  });
+
+  it('Ghi chú check-in: lưu, bảo toàn khi cập nhật số lượng không kèm note, xóa note và chặn > 240 ký tự', async () => {
+    const { app } = setupTestApp(new Date('2026-12-04T09:00:00+07:00'));
+    const cookie = await registerUser(app, 'notes@oruva.vn', 'Ghi Chú');
+
+    const createRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({
+        name: 'Chạy bộ',
+        type: 'measurable',
+        targetValue: 5,
+        unit: 'km',
+        stepValue: 1,
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    const { habit } = (await createRes.json()) as { habit: HabitWithStreakDto };
+
+    // 1. Lưu note kèm khoảng trắng -> tự trim
+    const saveRes = await app.request(`/api/v1/habits/${habit.id}/logs/2026-12-04`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({ value: 3, note: '  Chạy 3km công viên, trời mát  ' }),
+    });
+    expect(saveRes.status).toBe(200);
+    const saveBody = (await saveRes.json()) as UpsertLogResponseDto;
+    expect(saveBody.log.note).toBe('Chạy 3km công viên, trời mát');
+
+    // 2. Cập nhật lại value mà không truyền note -> bảo toàn note cũ
+    const stepRes = await app.request(`/api/v1/habits/${habit.id}/logs/2026-12-04`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({ value: 5 }),
+    });
+    expect(stepRes.status).toBe(200);
+    const stepBody = (await stepRes.json()) as UpsertLogResponseDto;
+    expect(stepBody.log.value).toBe(5);
+    expect(stepBody.log.completed).toBe(true);
+    expect(stepBody.log.note).toBe('Chạy 3km công viên, trời mát');
+
+    // Kiểm tra /api/v1/today trả về đúng note
+    const todayRes = await app.request('/api/v1/today?date=2026-12-04', {
+      headers: { Cookie: `oruva_session=${cookie}` },
+    });
+    const todayBody = (await todayRes.json()) as TodayResponseDto;
+    expect(todayBody.scheduledHabits[0]?.log.note).toBe('Chạy 3km công viên, trời mát');
+
+    // 3. Gửi note rỗng "" -> xóa note về null
+    const clearRes = await app.request(`/api/v1/habits/${habit.id}/logs/2026-12-04`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({ value: 5, note: '   ' }),
+    });
+    expect(clearRes.status).toBe(200);
+    const clearBody = (await clearRes.json()) as UpsertLogResponseDto;
+    expect(clearBody.log.note).toBeNull();
+
+    // 4. Vượt quá 240 ký tự -> 400 VALIDATION_ERROR
+    const tooLongRes = await app.request(`/api/v1/habits/${habit.id}/logs/2026-12-04`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({ value: 5, note: 'a'.repeat(241) }),
+    });
+    expect(tooLongRes.status).toBe(400);
+    const errBody = (await tooLongRes.json()) as { error: { code: string } };
+    expect(errBody.error.code).toBe('VALIDATION_ERROR');
   });
 });

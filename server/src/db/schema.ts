@@ -98,6 +98,7 @@ export const habitLogs = pgTable(
     value: numeric('value', { precision: 12, scale: 2 }).notNull().default('0'),
     targetSnapshot: numeric('target_snapshot', { precision: 12, scale: 2 }).notNull().default('1'),
     completed: boolean('completed').notNull().default(false),
+    note: varchar('note', { length: 240 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

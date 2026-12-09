@@ -6,6 +6,7 @@ import {
   CalendarCheck2,
   CheckCircle2,
   Flame,
+  MessageSquareText,
   Pencil,
   RefreshCw,
   Trophy,
@@ -58,7 +59,7 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
         date: day.date,
         level: day.level,
         tooltipTitle: formatViShortDate(day.date),
-        tooltipDetail: detail,
+        tooltipDetail: day.note ? `${detail} · Ghi chú: ${day.note}` : detail,
       };
     });
   }, [data]);
@@ -297,6 +298,72 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
               cells={heatmapCells}
               ariaLabel={`Bản đồ nhiệt 6 tháng của ${data.habit.name}`}
             />
+          </Card>
+
+          {/* Recent check-in notes */}
+          <Card className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MessageSquareText
+                  className="h-5 w-5 text-accent"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <div>
+                  <h2 className="text-headline-md text-text-primary">Nhật ký ghi chú gần đây</h2>
+                  <p className="text-xs text-text-secondary">
+                    Ngữ cảnh ngắn bạn đã lưu kèm trong các lần check-in
+                  </p>
+                </div>
+              </div>
+              {data.recentNotes.length > 0 && (
+                <span className="font-stat rounded-full bg-surface-muted px-2.5 py-1 text-xs font-medium text-text-secondary">
+                  {data.recentNotes.length} ghi chú
+                </span>
+              )}
+            </div>
+
+            {data.recentNotes.length === 0 ? (
+              <p className="rounded-xl bg-surface-muted/60 px-3.5 py-3 text-xs text-text-muted">
+                Chưa có ghi chú nào cho thói quen này. Bấm biểu tượng ghi chú trên màn hình Hôm nay
+                để lưu lại cảm nhận hoặc kết quả ngắn mỗi ngày.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {data.recentNotes.map((entry) => {
+                  const unitSuffix = data.habit.unit ? ` ${data.habit.unit}` : '';
+                  const progressLabel =
+                    data.habit.type === 'measurable'
+                      ? `${formatViNumber(entry.value)} / ${formatViNumber(entry.targetSnapshot)}${unitSuffix}`
+                      : entry.completed
+                        ? 'Đã hoàn thành'
+                        : 'Chưa hoàn thành';
+
+                  return (
+                    <div
+                      key={entry.logDate}
+                      className="flex flex-col gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm text-text-primary">{entry.note}</p>
+                        <p className="font-stat text-xs text-text-muted">
+                          {formatViShortDate(entry.logDate)}
+                        </p>
+                      </div>
+                      <span
+                        className={
+                          entry.completed
+                            ? 'font-stat shrink-0 self-start rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent sm:self-center'
+                            : 'font-stat shrink-0 self-start rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-text-secondary sm:self-center'
+                        }
+                      >
+                        {progressLabel}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </Card>
         </>
       )}

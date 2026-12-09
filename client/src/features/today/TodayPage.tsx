@@ -144,6 +144,15 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
     });
   };
 
+  const handleUpdateNote = (habitId: string, currentValue: number, nextNote: string | null) => {
+    upsertLog.mutate({
+      habitId,
+      date: selectedDate,
+      value: currentValue,
+      note: nextNote,
+    });
+  };
+
   const handleShiftWeek = (deltaWeeks: number) => {
     const candidate = addDaysToDateString(selectedDate, deltaWeeks * 7);
     if (candidate > todayDate) {
@@ -390,6 +399,9 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
                           key={item.habit.id}
                           item={item}
                           onUpdateValue={handleUpdateValue}
+                          onUpdateNote={(id, nextNote) =>
+                            handleUpdateNote(id, item.log.value, nextNote)
+                          }
                           onEditHabit={onEditHabit}
                         />
                       ))}
@@ -423,6 +435,9 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
                           key={item.habit.id}
                           item={item}
                           onUpdateValue={handleUpdateValue}
+                          onUpdateNote={(id, nextNote) =>
+                            handleUpdateNote(id, item.log.value, nextNote)
+                          }
                           onEditHabit={onEditHabit}
                         />
                       ))}
@@ -460,6 +475,9 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
                           key={item.habit.id}
                           item={item}
                           onUpdateValue={handleUpdateValue}
+                          onUpdateNote={(id, nextNote) =>
+                            handleUpdateNote(id, item.log.value, nextNote)
+                          }
                           onEditHabit={onEditHabit}
                         />
                       ))}

@@ -30,6 +30,7 @@ export type StoredHabitLog = {
   value: number;
   targetSnapshot: number;
   completed: boolean;
+  note: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -66,6 +67,7 @@ export type UpsertHabitLogRecordInput = {
   value: number;
   targetSnapshot: number;
   completed: boolean;
+  note?: string | null;
 };
 
 export interface HabitRepository {
@@ -123,6 +125,7 @@ function mapHabitLogRow(row: typeof habitLogs.$inferSelect): StoredHabitLog {
     value: Number(row.value),
     targetSnapshot: Number(row.targetSnapshot),
     completed: row.completed,
+    note: row.note ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -264,6 +267,16 @@ export function createDrizzleHabitRepository(): HabitRepository {
     async upsertHabitLog(input) {
       const db = getDb();
       const now = new Date();
+      const updateSet: Partial<typeof habitLogs.$inferInsert> = {
+        value: String(input.value),
+        targetSnapshot: String(input.targetSnapshot),
+        completed: input.completed,
+        updatedAt: now,
+      };
+      if (input.note !== undefined) {
+        updateSet.note = input.note;
+      }
+
       const [row] = await db
         .insert(habitLogs)
         .values({
@@ -273,16 +286,12 @@ export function createDrizzleHabitRepository(): HabitRepository {
           value: String(input.value),
           targetSnapshot: String(input.targetSnapshot),
           completed: input.completed,
+          note: input.note ?? null,
           updatedAt: now,
         })
         .onConflictDoUpdate({
           target: [habitLogs.habitId, habitLogs.logDate],
-          set: {
-            value: String(input.value),
-            targetSnapshot: String(input.targetSnapshot),
-            completed: input.completed,
-            updatedAt: now,
-          },
+          set: updateSet,
         })
         .returning();
 

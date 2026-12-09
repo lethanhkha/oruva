@@ -11,7 +11,7 @@
 | Đợt | Trọng tâm | Phạm vi chính | Trạng thái |
 | :---: | :--- | :--- | :---: |
 | **01** | **Phiên đa thiết bị & Đồng bộ ngày mới** | Quản lý thiết bị đang đăng nhập (Active Sessions), dọn phiên hết hạn định kỳ và tự đồng bộ mốc `00:00` trên màn hình Hôm nay | `[x]` |
-| **02** | **Ghi chú nhanh khi check-in** | Thêm cột `habit_logs.note` (migration), cập nhật API check-in và UI ghi chú 1 dòng trên `TodayHabitCard` cùng `HabitDetailPage` | `[ ]` |
+| **02** | **Ghi chú nhanh khi check-in** | Thêm cột `habit_logs.note` (migration), cập nhật API check-in và UI ghi chú 1 dòng trên `TodayHabitCard` cùng `HabitDetailPage` | `[x]` |
 | **03** | **Nhóm theo buổi & Sắp xếp thứ tự** | Phân nhóm `time_of_day` (Sáng / Chiều / Tối / Bất kỳ) và kích hoạt sắp xếp `sortOrder` trên `HabitsPage` & `TodayPage` | `[ ]` |
 | **04** | **So sánh kỳ trước trên Thống kê** | Điều hướng xem tuần trước / tháng trước và hiển thị chênh lệch phong độ (`+X%` / `-X%`) trên `/insights` | `[ ]` |
 | **05** | **Xuất dữ liệu cá nhân (Export)** | API xuất lịch sử thói quen & check-in sang CSV / JSON và nút tải về tại `/insights` cùng `/settings` | `[ ]` |
@@ -35,7 +35,7 @@
   - Hiển thị danh sách thiết bị đang đăng nhập (nhận diện trình duyệt & hệ điều hành) kèm nút đăng xuất từng thiết bị hoặc tất cả thiết bị khác tại `/profile`.
   - Bổ sung hook theo dõi mốc `00:00` theo múi giờ người dùng (qua `visibilitychange`, `focus` và chu kỳ 60 giây) để màn hình Hôm nay tự chuyển sang ngày mới khi qua nửa đêm.
 
-### Đợt 2 — Ghi chú nhanh 1 dòng khi check-in `[ ]`
+### Đợt 2 — Ghi chú nhanh 1 dòng khi check-in `[x]`
 - Thêm cột `note` (`varchar(240)`, nullable) vào `habit_logs` kèm migration Drizzle an toàn.
 - Cho phép gửi kèm `note` trong API check-in và hiển thị lại ngữ cảnh ngắn trên `TodayHabitCard` và lịch sử `HabitDetailPage`.
 

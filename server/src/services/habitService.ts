@@ -56,6 +56,7 @@ function toHabitLogDto(log: StoredHabitLog): HabitLogDto {
     value: log.value,
     targetSnapshot: log.targetSnapshot,
     completed: log.completed,
+    note: log.note,
     updatedAt: log.updatedAt.toISOString(),
   };
 }
@@ -285,12 +286,14 @@ export function createHabitService(options: HabitServiceOptions = {}) {
                 value: dayLog.value,
                 targetSnapshot: dayLog.targetSnapshot,
                 completed: dayLog.completed,
+                note: dayLog.note,
                 updatedAt: dayLog.updatedAt.toISOString(),
               }
             : {
                 value: 0,
                 targetSnapshot: habit.targetValue,
                 completed: false,
+                note: null,
                 updatedAt: null,
               },
         };
@@ -376,6 +379,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         value: normalizedValue,
         targetSnapshot,
         completed,
+        note: input.note,
       });
 
       const allLogs = await repo.findLogsByHabitId(userId, habit.id);

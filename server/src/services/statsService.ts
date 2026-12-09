@@ -7,6 +7,7 @@ import {
   getWeekDateStrings,
   type HabitDto,
   type HabitHeatmapDayDto,
+  type HabitNoteItemDto,
   type HabitStatsResponseDto,
   type HeatmapDayDto,
   type StatsDailySeriesItemDto,
@@ -411,8 +412,22 @@ export function createStatsService(options: StatsServiceOptions = {}) {
           targetSnapshot,
           percentage,
           level: computeHeatmapLevel(percentage),
+          note: log?.note ?? null,
         };
       });
+
+      const recentNotes: HabitNoteItemDto[] = logs
+        .filter((log) => log.note !== null && log.note.trim().length > 0 && log.logDate <= todayDate)
+        .sort((a, b) => b.logDate.localeCompare(a.logDate))
+        .slice(0, 20)
+        .map((log) => ({
+          logDate: log.logDate,
+          value: log.value,
+          targetSnapshot: log.targetSnapshot,
+          completed: log.completed,
+          note: log.note!,
+          updatedAt: log.updatedAt.toISOString(),
+        }));
 
       return {
         habit: toHabitDto(habit),
@@ -423,6 +438,7 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         scheduledDays30d,
         totalCompletedDays,
         heatmap,
+        recentNotes,
       };
     },
   };

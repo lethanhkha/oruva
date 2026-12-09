@@ -112,12 +112,14 @@ export type UpsertLogVariables = {
   habitId: string;
   date: string;
   value: number;
+  note?: string | null;
 };
 
 function applyOptimisticItemUpdate(
   item: TodayHabitItemDto,
   nextValue: number,
   isToday: boolean,
+  nextNote?: string | null,
 ): TodayHabitItemDto {
   const normalizedValue =
     item.habit.type === 'boolean' ? (nextValue >= 1 ? 1 : 0) : Math.max(0, nextValue);
@@ -146,6 +148,7 @@ function applyOptimisticItemUpdate(
       ...item.log,
       value: normalizedValue,
       completed: nextCompleted,
+      note: nextNote !== undefined ? nextNote : item.log.note,
       updatedAt: new Date().toISOString(),
     },
   };
@@ -163,12 +166,12 @@ export function useUpsertHabitLog(options?: {
     { previousToday?: TodayResponseDto; queryKey: ReturnType<typeof todayQueryKey> }
   >({
     networkMode: 'always',
-    mutationFn: ({ habitId, date, value }) =>
+    mutationFn: ({ habitId, date, value, note }) =>
       apiFetch<UpsertLogResponseDto>(
         `/api/v1/habits/${habitId}/logs/${encodeURIComponent(date)}`,
         {
           method: 'PUT',
-          body: JSON.stringify({ value }),
+          body: JSON.stringify(note !== undefined ? { value, note } : { value }),
         },
       ),
     onMutate: async (variables) => {
@@ -182,7 +185,7 @@ export function useUpsertHabitLog(options?: {
         const updateList = (list: TodayHabitItemDto[]) =>
           list.map((item) =>
             item.habit.id === variables.habitId
-              ? applyOptimisticItemUpdate(item, variables.value, isToday)
+              ? applyOptimisticItemUpdate(item, variables.value, isToday, variables.note)
               : item,
           );
 
@@ -230,6 +233,7 @@ export function useUpsertHabitLog(options?: {
                     value: data.log.value,
                     targetSnapshot: data.log.targetSnapshot,
                     completed: data.log.completed,
+                    note: data.log.note,
                     updatedAt: data.log.updatedAt,
                   },
                 }
