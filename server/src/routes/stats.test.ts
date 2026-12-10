@@ -152,6 +152,7 @@ function createInMemoryHabitRepository(): HabitRepository {
         unit: input.unit,
         stepValue: input.stepValue,
         scheduleDays: [...input.scheduleDays],
+        timeOfDay: input.timeOfDay,
         colorToken: input.colorToken,
         iconName: input.iconName,
         sortOrder: 0,
@@ -174,6 +175,7 @@ function createInMemoryHabitRepository(): HabitRepository {
         unit: input.unit !== undefined ? input.unit : existing.unit,
         stepValue: input.stepValue ?? existing.stepValue,
         scheduleDays: input.scheduleDays ? [...input.scheduleDays] : existing.scheduleDays,
+        timeOfDay: input.timeOfDay ?? existing.timeOfDay,
         colorToken: input.colorToken ?? existing.colorToken,
         iconName: input.iconName ?? existing.iconName,
         sortOrder: input.sortOrder ?? existing.sortOrder,
@@ -202,6 +204,15 @@ function createInMemoryHabitRepository(): HabitRepository {
         if (log.habitId === habitId) logsMap.delete(key);
       }
       return true;
+    },
+    async reorderHabits(userId, habitIds) {
+      const now = new Date();
+      habitIds.forEach((habitId, idx) => {
+        const habit = habitsMap.get(habitId);
+        if (habit && habit.userId === userId) {
+          habitsMap.set(habitId, { ...habit, sortOrder: idx, updatedAt: now });
+        }
+      });
     },
     async findLogsByHabitIds(userId, habitIds) {
       const set = new Set(habitIds);

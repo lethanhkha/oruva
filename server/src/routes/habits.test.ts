@@ -151,6 +151,7 @@ function createInMemoryHabitRepository(): HabitRepository {
         unit: input.unit,
         stepValue: input.stepValue,
         scheduleDays: [...input.scheduleDays],
+        timeOfDay: input.timeOfDay,
         colorToken: input.colorToken,
         iconName: input.iconName,
         sortOrder: 0,
@@ -173,6 +174,7 @@ function createInMemoryHabitRepository(): HabitRepository {
         unit: input.unit !== undefined ? input.unit : habit.unit,
         stepValue: input.stepValue ?? habit.stepValue,
         scheduleDays: input.scheduleDays ? [...input.scheduleDays] : habit.scheduleDays,
+        timeOfDay: input.timeOfDay ?? habit.timeOfDay,
         colorToken: input.colorToken ?? habit.colorToken,
         iconName: input.iconName ?? habit.iconName,
         sortOrder: input.sortOrder ?? habit.sortOrder,
@@ -201,6 +203,15 @@ function createInMemoryHabitRepository(): HabitRepository {
         if (log.habitId === habitId) logsMap.delete(key);
       }
       return true;
+    },
+    async reorderHabits(userId, habitIds) {
+      const now = new Date();
+      habitIds.forEach((habitId, idx) => {
+        const habit = habitsMap.get(habitId);
+        if (habit && habit.userId === userId) {
+          habitsMap.set(habitId, { ...habit, sortOrder: idx, updatedAt: now });
+        }
+      });
     },
     async findLogsByHabitIds(userId, habitIds) {
       const idSet = new Set(habitIds);
@@ -725,5 +736,84 @@ describe('Habits CRUD & Today Check-in API (Slice 2 + Slice 3)', () => {
     expect(tooLongRes.status).toBe(400);
     const errBody = (await tooLongRes.json()) as { error: { code: string } };
     expect(errBody.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('Phân nhóm theo buổi (timeOfDay) và sắp xếp thứ tự thói quen (PATCH /reorder) cô lập theo user', async () => {
+    const { app } = setupTestApp(new Date('2026-12-04T09:00:00+07:00'));
+    const cookieA = await registerUser(app, 'order-a@oruva.vn', 'User A');
+    const cookieB = await registerUser(app, 'order-b@oruva.vn', 'User B');
+
+    const createHabit = async (name: string, timeOfDay: string) => {
+      const res = await app.request('/api/v1/habits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookieA}` },
+        body: JSON.stringify({
+          name,
+          type: 'boolean',
+          timeOfDay,
+          scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+        }),
+      });
+      expect(res.status).toBe(201);
+      return ((await res.json()) as { habit: HabitWithStreakDto }).habit;
+    };
+
+    const habitA = await createHabit('Thói quen A', 'morning');
+    const habitB = await createHabit('Thói quen B', 'afternoon');
+    const habitC = await createHabit('Thói quen C', 'anytime');
+
+    expect(habitA.timeOfDay).toBe('morning');
+
+    // Cập nhật timeOfDay cho A từ morning -> evening
+    const patchRes = await app.request(`/api/v1/habits/${habitA.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookieA}` },
+      body: JSON.stringify({ timeOfDay: 'evening' }),
+    });
+    expect(patchRes.status).toBe(200);
+    const patched = ((await patchRes.json()) as { habit: HabitWithStreakDto }).habit;
+    expect(patched.timeOfDay).toBe('evening');
+
+    // Sắp xếp lại thứ tự: [C, A, B]
+    const reorderRes = await app.request('/api/v1/habits/reorder', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookieA}` },
+      body: JSON.stringify({ habitIds: [habitC.id, habitA.id, habitB.id] }),
+    });
+    expect(reorderRes.status).toBe(200);
+
+    // User B không thể đổi thứ tự thói quen của User A
+    const crossReorder = await app.request('/api/v1/habits/reorder', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookieB}` },
+      body: JSON.stringify({ habitIds: [habitB.id, habitA.id, habitC.id] }),
+    });
+    expect(crossReorder.status).toBe(200);
+
+    // Danh sách của User A vẫn giữ [C, A, B]
+    const listRes = await app.request('/api/v1/habits?archived=false', {
+      headers: { Cookie: `oruva_session=${cookieA}` },
+    });
+    const listBody = (await listRes.json()) as { habits: HabitWithStreakDto[] };
+    expect(listBody.habits.map((h) => h.id)).toEqual([habitC.id, habitA.id, habitB.id]);
+
+    const todayRes = await app.request('/api/v1/today?date=2026-12-04', {
+      headers: { Cookie: `oruva_session=${cookieA}` },
+    });
+    const todayBody = (await todayRes.json()) as TodayResponseDto;
+    expect(todayBody.scheduledHabits.map((item) => item.habit.id)).toEqual([
+      habitC.id,
+      habitA.id,
+      habitB.id,
+    ]);
+    expect(todayBody.scheduledHabits[1]?.habit.timeOfDay).toBe('evening');
+
+    // Danh sách trùng lặp -> 400 VALIDATION_ERROR
+    const dupRes = await app.request('/api/v1/habits/reorder', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookieA}` },
+      body: JSON.stringify({ habitIds: [habitA.id, habitA.id] }),
+    });
+    expect(dupRes.status).toBe(400);
   });
 });

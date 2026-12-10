@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import {
   archiveHabitSchema,
   createHabitSchema,
+  reorderHabitsSchema,
   updateHabitSchema,
   upsertHabitLogSchema,
 } from '@oruva/shared';
@@ -47,6 +48,15 @@ export function createHabitRoutes(deps: HabitRouteDeps) {
 
     const habit = await habitService.createHabit(user.id, parsed);
     return c.json({ habit }, 201);
+  });
+
+  router.patch('/reorder', async (c) => {
+    const user = c.get('user');
+    const body = await readJsonBody(c.req.raw);
+    const parsed = reorderHabitsSchema.parse(body);
+
+    await habitService.reorderHabits(user.id, parsed.habitIds);
+    return c.json({ ok: true }, 200);
   });
 
   router.patch('/:id', async (c) => {

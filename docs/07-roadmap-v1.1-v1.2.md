@@ -12,7 +12,7 @@
 | :---: | :--- | :--- | :---: |
 | **01** | **Phiên đa thiết bị & Đồng bộ ngày mới** | Quản lý thiết bị đang đăng nhập (Active Sessions), dọn phiên hết hạn định kỳ và tự đồng bộ mốc `00:00` trên màn hình Hôm nay | `[x]` |
 | **02** | **Ghi chú nhanh khi check-in** | Thêm cột `habit_logs.note` (migration), cập nhật API check-in và UI ghi chú 1 dòng trên `TodayHabitCard` cùng `HabitDetailPage` | `[x]` |
-| **03** | **Nhóm theo buổi & Sắp xếp thứ tự** | Phân nhóm `time_of_day` (Sáng / Chiều / Tối / Bất kỳ) và kích hoạt sắp xếp `sortOrder` trên `HabitsPage` & `TodayPage` | `[ ]` |
+| **03** | **Nhóm theo buổi & Sắp xếp thứ tự** | Phân nhóm `time_of_day` (Sáng / Chiều / Tối / Bất kỳ) và kích hoạt sắp xếp `sortOrder` trên `HabitsPage` & `TodayPage` | `[x]` |
 | **04** | **So sánh kỳ trước trên Thống kê** | Điều hướng xem tuần trước / tháng trước và hiển thị chênh lệch phong độ (`+X%` / `-X%`) trên `/insights` | `[ ]` |
 | **05** | **Xuất dữ liệu cá nhân (Export)** | API xuất lịch sử thói quen & check-in sang CSV / JSON và nút tải về tại `/insights` cùng `/settings` | `[ ]` |
 | **06** | **Cột mốc & Huy hiệu (Milestones)** | Engine tính huy hiệu trong `shared/` (chuỗi 7 / 21 / 30 / 100 ngày, tổng lượt check-in, ngày 100%) hiển thị trên `/profile` và `/insights` | `[ ]` |
@@ -39,7 +39,7 @@
 - Thêm cột `note` (`varchar(240)`, nullable) vào `habit_logs` kèm migration Drizzle an toàn.
 - Cho phép gửi kèm `note` trong API check-in và hiển thị lại ngữ cảnh ngắn trên `TodayHabitCard` và lịch sử `HabitDetailPage`.
 
-### Đợt 3 — Phân nhóm thói quen theo buổi & Sắp xếp thứ tự `[ ]`
+### Đợt 3 — Phân nhóm thói quen theo buổi & Sắp xếp thứ tự `[x]`
 - Thêm `timeOfDay` (`morning` | `afternoon` | `evening` | `anytime`) vào `habits` và mở endpoint cập nhật `sortOrder` hàng loạt.
 - Nhóm thói quen gọn gàng trên `TodayPage` và cho phép sắp xếp thứ tự hiển thị tại `HabitsPage`.
 

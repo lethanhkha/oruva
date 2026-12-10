@@ -6,6 +6,7 @@ import {
   updateHabitSchema,
   type HabitColorToken,
   type HabitIconName,
+  type HabitTimeOfDay,
   type HabitType,
   type HabitWithStreakDto,
 } from '@oruva/shared';
@@ -14,7 +15,13 @@ import { useCreateHabit, useUpdateHabit } from '@/api/habits';
 import { ApiError } from '@/api/http';
 import { Button, Input, Modal, Tooltip, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { formatViNumber, HABIT_COLOR_META, HABIT_ICON_MAP, WEEKDAY_OPTIONS } from '@/lib/habitVisuals';
+import {
+  formatViNumber,
+  HABIT_COLOR_META,
+  HABIT_ICON_MAP,
+  HABIT_TIME_OF_DAY_META,
+  WEEKDAY_OPTIONS,
+} from '@/lib/habitVisuals';
 
 export interface HabitFormModalProps {
   open: boolean;
@@ -39,6 +46,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
   const [unit, setUnit] = useState('ml');
   const [stepValue, setStepValue] = useState('250');
   const [scheduleDays, setScheduleDays] = useState<number[]>([1, 2, 3, 4, 5, 6, 7]);
+  const [timeOfDay, setTimeOfDay] = useState<HabitTimeOfDay>('anytime');
   const [colorToken, setColorToken] = useState<HabitColorToken>('emerald');
   const [iconName, setIconName] = useState<HabitIconName>('check-circle-2');
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -54,6 +62,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
       setUnit(editingHabit.unit ?? '');
       setStepValue(String(editingHabit.stepValue));
       setScheduleDays([...editingHabit.scheduleDays]);
+      setTimeOfDay(editingHabit.timeOfDay);
       setColorToken(editingHabit.colorToken);
       setIconName(editingHabit.iconName);
     } else {
@@ -64,6 +73,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
       setUnit('ml');
       setStepValue('250');
       setScheduleDays([1, 2, 3, 4, 5, 6, 7]);
+      setTimeOfDay('anytime');
       setColorToken('emerald');
       setIconName('check-circle-2');
     }
@@ -94,6 +104,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
         name,
         description: description.trim() || null,
         scheduleDays,
+        timeOfDay,
         colorToken,
         iconName,
         ...(editingHabit.type === 'measurable'
@@ -144,6 +155,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
           }
         : {}),
       scheduleDays,
+      timeOfDay,
       colorToken,
       iconName,
     };
@@ -416,6 +428,42 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
               {errors.scheduleDays}
             </p>
           )}
+        </div>
+
+        {/* Time of Day */}
+        <div className="space-y-2">
+          <span className="block text-sm font-medium text-text-primary">
+            Khung giờ trong ngày
+          </span>
+          <div
+            role="radiogroup"
+            aria-label="Khung giờ trong ngày"
+            className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+          >
+            {(['anytime', 'morning', 'afternoon', 'evening'] as const).map((slot) => {
+              const meta = HABIT_TIME_OF_DAY_META[slot];
+              const SlotIcon = meta.icon;
+              const active = timeOfDay === slot;
+              return (
+                <button
+                  key={slot}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setTimeOfDay(slot)}
+                  className={cn(
+                    'flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors',
+                    active
+                      ? 'border-accent bg-accent-soft text-accent'
+                      : 'border-border-subtle bg-surface text-text-secondary hover:border-border-hover hover:text-text-primary',
+                  )}
+                >
+                  <SlotIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{meta.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Color Swatches */}

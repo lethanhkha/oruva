@@ -63,6 +63,7 @@ export const habits = pgTable(
     unit: varchar('unit', { length: 32 }),
     stepValue: numeric('step_value', { precision: 12, scale: 2 }).notNull().default('1'),
     scheduleDays: smallint('schedule_days').array().notNull(),
+    timeOfDay: varchar('time_of_day', { length: 16 }).notNull().default('anytime'),
     colorToken: varchar('color_token', { length: 24 }).notNull().default('emerald'),
     iconName: varchar('icon_name', { length: 40 }).notNull().default('check-circle-2'),
     sortOrder: integer('sort_order').notNull().default(0),

@@ -38,6 +38,7 @@ function toHabitDto(habit: StoredHabit): HabitDto {
     unit: habit.unit,
     stepValue: habit.stepValue,
     scheduleDays: habit.scheduleDays,
+    timeOfDay: habit.timeOfDay,
     colorToken: habit.colorToken,
     iconName: habit.iconName,
     sortOrder: habit.sortOrder,
@@ -138,6 +139,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         unit,
         stepValue,
         scheduleDays: input.scheduleDays,
+        timeOfDay: input.timeOfDay,
         colorToken: input.colorToken,
         iconName: input.iconName,
       });
@@ -175,6 +177,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
             ? roundTwoDecimals(input.stepValue)
             : undefined,
         scheduleDays: input.scheduleDays,
+        timeOfDay: input.timeOfDay,
         colorToken: input.colorToken,
         iconName: input.iconName,
         sortOrder: input.sortOrder,
@@ -230,6 +233,10 @@ export function createHabitService(options: HabitServiceOptions = {}) {
       if (!deleted) {
         throw new AppError(404, 'HABIT_NOT_FOUND', 'Không tìm thấy thói quen');
       }
+    },
+
+    async reorderHabits(userId: string, habitIds: string[]): Promise<void> {
+      await repo.reorderHabits(userId, habitIds);
     },
 
     async getToday(

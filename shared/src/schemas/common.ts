@@ -21,6 +21,10 @@ export const HABIT_TYPES = ['boolean', 'measurable'] as const;
 export const habitTypeSchema = z.enum(HABIT_TYPES);
 export type HabitType = z.infer<typeof habitTypeSchema>;
 
+export const HABIT_TIME_OF_DAYS = ['anytime', 'morning', 'afternoon', 'evening'] as const;
+export const habitTimeOfDaySchema = z.enum(HABIT_TIME_OF_DAYS);
+export type HabitTimeOfDay = z.infer<typeof habitTimeOfDaySchema>;
+
 export const HABIT_COLOR_TOKENS = [
   'emerald',
   'sky',

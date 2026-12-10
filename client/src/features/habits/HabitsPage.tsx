@@ -5,6 +5,8 @@ import {
   AlertCircle,
   Archive,
   ArchiveRestore,
+  ArrowDown,
+  ArrowUp,
   BarChart3,
   CalendarDays,
   Flame,
@@ -14,7 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { HabitWithStreakDto } from '@oruva/shared';
-import { useArchiveHabit, useDeleteHabit, useHabits } from '@/api/habits';
+import { useArchiveHabit, useDeleteHabit, useHabits, useReorderHabits } from '@/api/habits';
 import { ApiError } from '@/api/http';
 import { QuickTemplateChips } from '@/components/habits/QuickTemplateChips';
 import { Button, Card, Modal, Skeleton, Tooltip, useToast } from '@/components/ui';
@@ -24,6 +26,7 @@ import {
   formatViNumber,
   HABIT_COLOR_META,
   HABIT_ICON_MAP,
+  HABIT_TIME_OF_DAY_META,
 } from '@/lib/habitVisuals';
 import { SPRING_NAV, STAGGER_CONTAINER, STAGGER_ITEM } from '@/lib/motion';
 
@@ -41,9 +44,31 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
   const archivedQuery = useHabits(true);
   const archiveMutation = useArchiveHabit();
   const deleteMutation = useDeleteHabit();
+  const reorderMutation = useReorderHabits();
 
   const currentQuery = tab === 'active' ? activeQuery : archivedQuery;
   const habits = currentQuery.data ?? [];
+
+  const handleMoveHabit = async (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= habits.length) return;
+    const nextOrder = [...habits];
+    const [moved] = nextOrder.splice(index, 1);
+    if (!moved) return;
+    nextOrder.splice(targetIndex, 0, moved);
+
+    try {
+      await reorderMutation.mutateAsync(nextOrder.map((h) => h.id));
+    } catch (err) {
+      showToast({
+        tone: 'error',
+        message:
+          err instanceof ApiError
+            ? err.message
+            : 'Không thể cập nhật thứ tự thói quen. Vui lòng thử lại.',
+      });
+    }
+  };
 
   const handleToggleArchive = async (habit: HabitWithStreakDto, archived: boolean) => {
     try {
@@ -276,9 +301,11 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
           animate="visible"
           className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
-          {habits.map((habit) => {
+          {habits.map((habit, index) => {
             const colorMeta = HABIT_COLOR_META[habit.colorToken];
             const Icon = HABIT_ICON_MAP[habit.iconName].icon;
+            const timeMeta = HABIT_TIME_OF_DAY_META[habit.timeOfDay];
+            const TimeIcon = timeMeta.icon;
             const unitSuffix = habit.unit ? ` ${habit.unit}` : '';
 
             return (
@@ -314,6 +341,12 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
                             ? `${formatViNumber(habit.targetValue)}${unitSuffix} (mỗi lần +${formatViNumber(habit.stepValue)})`
                             : 'Đánh dấu xong'}
                         </span>
+                        {habit.timeOfDay !== 'anytime' && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 font-medium text-accent">
+                            <TimeIcon className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{timeMeta.shortLabel}</span>
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -338,6 +371,32 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
                   <div className="flex items-center gap-1">
                     {tab === 'active' ? (
                       <>
+                        {habits.length > 1 && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => void handleMoveHabit(index, -1)}
+                              disabled={index === 0 || reorderMutation.isPending}
+                              aria-label={`Đưa ${habit.name} lên trên`}
+                              title="Đưa lên trên"
+                              className="h-8 w-8 text-text-muted hover:text-text-primary"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => void handleMoveHabit(index, 1)}
+                              disabled={index === habits.length - 1 || reorderMutation.isPending}
+                              aria-label={`Đưa ${habit.name} xuống dưới`}
+                              title="Đưa xuống dưới"
+                              className="h-8 w-8 text-text-muted hover:text-text-primary"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            </Button>
+                          </>
+                        )}
                         <Button
                           variant="ghost"
                           size="sm"

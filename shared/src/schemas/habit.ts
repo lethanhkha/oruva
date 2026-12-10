@@ -2,8 +2,10 @@ import { z } from 'zod';
 import { isValidDateString } from '../date.js';
 import {
   habitColorTokenSchema,
+  habitTimeOfDaySchema,
   habitTypeSchema,
   type HabitColorToken,
+  type HabitTimeOfDay,
   type HabitType,
 } from './common.js';
 
@@ -77,6 +79,7 @@ export const createHabitSchema = z
       .transform((val) => (val && val.length > 0 ? val : null)),
     stepValue: positiveNumberSchema('Mỗi lần bấm +').optional(),
     scheduleDays: scheduleDaysSchema.default([1, 2, 3, 4, 5, 6, 7]),
+    timeOfDay: habitTimeOfDaySchema.default('anytime'),
     colorToken: habitColorTokenSchema.default('emerald'),
     iconName: habitIconNameSchema.default('check-circle-2'),
   })
@@ -126,6 +129,7 @@ export const updateHabitSchema = z
       .transform((val) => (val === undefined ? undefined : val && val.length > 0 ? val : null)),
     stepValue: positiveNumberSchema('Mỗi lần bấm +').optional(),
     scheduleDays: scheduleDaysSchema.optional(),
+    timeOfDay: habitTimeOfDaySchema.optional(),
     colorToken: habitColorTokenSchema.optional(),
     iconName: habitIconNameSchema.optional(),
     sortOrder: z.number().int().min(0).max(10_000).optional(),
@@ -140,6 +144,15 @@ export const archiveHabitSchema = z.object({
   archived: z.boolean(),
 });
 export type ArchiveHabitInput = z.infer<typeof archiveHabitSchema>;
+
+export const reorderHabitsSchema = z.object({
+  habitIds: z
+    .array(z.string().uuid('Mã thói quen không hợp lệ'))
+    .min(1, 'Danh sách sắp xếp không được để trống')
+    .max(200, 'Tối đa 200 thói quen mỗi lần sắp xếp')
+    .refine((ids) => new Set(ids).size === ids.length, 'Danh sách thói quen bị trùng lặp'),
+});
+export type ReorderHabitsInput = z.infer<typeof reorderHabitsSchema>;
 
 export const upsertHabitLogSchema = z.object({
   value: z
@@ -171,6 +184,7 @@ export interface HabitDto {
   unit: string | null;
   stepValue: number;
   scheduleDays: number[];
+  timeOfDay: HabitTimeOfDay;
   colorToken: HabitColorToken;
   iconName: HabitIconName;
   sortOrder: number;
@@ -238,6 +252,7 @@ export interface HabitTemplate {
     unit: string | null;
     stepValue: number;
     scheduleDays: number[];
+    timeOfDay: HabitTimeOfDay;
     colorToken: HabitColorToken;
     iconName: HabitIconName;
   };
@@ -255,6 +270,7 @@ export const QUICK_HABIT_TEMPLATES: readonly HabitTemplate[] = [
       unit: 'ml',
       stepValue: 250,
       scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      timeOfDay: 'anytime',
       colorToken: 'sky',
       iconName: 'droplets',
     },
@@ -270,6 +286,7 @@ export const QUICK_HABIT_TEMPLATES: readonly HabitTemplate[] = [
       unit: 'trang',
       stepValue: 5,
       scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      timeOfDay: 'evening',
       colorToken: 'indigo',
       iconName: 'book-open',
     },
@@ -285,6 +302,7 @@ export const QUICK_HABIT_TEMPLATES: readonly HabitTemplate[] = [
       unit: null,
       stepValue: 1,
       scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      timeOfDay: 'morning',
       colorToken: 'emerald',
       iconName: 'brain',
     },

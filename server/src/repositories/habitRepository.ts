@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import type { HabitColorToken, HabitIconName, HabitType } from '@oruva/shared';
+import type { HabitColorToken, HabitIconName, HabitTimeOfDay, HabitType } from '@oruva/shared';
 import { getDb } from '../db/client.js';
 import { habitLogs, habits } from '../db/schema.js';
 
@@ -13,6 +13,7 @@ export type StoredHabit = {
   unit: string | null;
   stepValue: number;
   scheduleDays: number[];
+  timeOfDay: HabitTimeOfDay;
   colorToken: HabitColorToken;
   iconName: HabitIconName;
   sortOrder: number;
@@ -44,6 +45,7 @@ export type CreateHabitRecordInput = {
   unit: string | null;
   stepValue: number;
   scheduleDays: number[];
+  timeOfDay: HabitTimeOfDay;
   colorToken: HabitColorToken;
   iconName: HabitIconName;
 };
@@ -55,6 +57,7 @@ export type UpdateHabitRecordInput = {
   unit?: string | null;
   stepValue?: number;
   scheduleDays?: number[];
+  timeOfDay?: HabitTimeOfDay;
   colorToken?: HabitColorToken;
   iconName?: HabitIconName;
   sortOrder?: number;
@@ -85,6 +88,7 @@ export interface HabitRepository {
     archived: boolean,
   ): Promise<StoredHabit | null>;
   deleteHabit(userId: string, habitId: string): Promise<boolean>;
+  reorderHabits(userId: string, habitIds: string[]): Promise<void>;
   findLogsByHabitIds(userId: string, habitIds: string[]): Promise<StoredHabitLog[]>;
   findLogsByHabitId(userId: string, habitId: string): Promise<StoredHabitLog[]>;
   findLogByHabitAndDate(
@@ -106,6 +110,7 @@ function mapHabitRow(row: typeof habits.$inferSelect): StoredHabit {
     unit: row.unit,
     stepValue: Number(row.stepValue),
     scheduleDays: [...row.scheduleDays],
+    timeOfDay: (row.timeOfDay as HabitTimeOfDay) ?? 'anytime',
     colorToken: row.colorToken as HabitColorToken,
     iconName: row.iconName as HabitIconName,
     sortOrder: row.sortOrder,
@@ -168,6 +173,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
           unit: input.unit,
           stepValue: String(input.stepValue),
           scheduleDays: input.scheduleDays,
+          timeOfDay: input.timeOfDay,
           colorToken: input.colorToken,
           iconName: input.iconName,
         })
@@ -188,6 +194,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
       if (input.unit !== undefined) values.unit = input.unit;
       if (input.stepValue !== undefined) values.stepValue = String(input.stepValue);
       if (input.scheduleDays !== undefined) values.scheduleDays = input.scheduleDays;
+      if (input.timeOfDay !== undefined) values.timeOfDay = input.timeOfDay;
       if (input.colorToken !== undefined) values.colorToken = input.colorToken;
       if (input.iconName !== undefined) values.iconName = input.iconName;
       if (input.sortOrder !== undefined) values.sortOrder = input.sortOrder;
@@ -224,6 +231,21 @@ export function createDrizzleHabitRepository(): HabitRepository {
         .returning({ id: habits.id });
 
       return deleted.length > 0;
+    },
+
+    async reorderHabits(userId, habitIds) {
+      if (habitIds.length === 0) return;
+      const db = getDb();
+      const now = new Date();
+      await db.transaction(async (tx) => {
+        for (let idx = 0; idx < habitIds.length; idx += 1) {
+          const habitId = habitIds[idx]!;
+          await tx
+            .update(habits)
+            .set({ sortOrder: idx, updatedAt: now })
+            .where(and(eq(habits.id, habitId), eq(habits.userId, userId)));
+        }
+      });
     },
 
     async findLogsByHabitIds(userId, habitIds) {

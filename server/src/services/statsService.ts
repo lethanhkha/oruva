@@ -42,6 +42,7 @@ function toHabitDto(habit: StoredHabit): HabitDto {
     unit: habit.unit,
     stepValue: habit.stepValue,
     scheduleDays: habit.scheduleDays,
+    timeOfDay: habit.timeOfDay,
     colorToken: habit.colorToken,
     iconName: habit.iconName,
     sortOrder: habit.sortOrder,

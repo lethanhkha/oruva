@@ -4,6 +4,7 @@ import {
   BookOpen,
   Brain,
   CheckCircle2,
+  Clock,
   Code2,
   Coffee,
   Droplets,
@@ -16,8 +17,9 @@ import {
   PenTool,
   Sparkles,
   Sun,
+  Sunrise,
 } from 'lucide-react';
-import type { HabitColorToken, HabitIconName } from '@oruva/shared';
+import type { HabitColorToken, HabitIconName, HabitTimeOfDay } from '@oruva/shared';
 
 export const HABIT_COLOR_META: Record<
   HabitColorToken,
@@ -93,6 +95,23 @@ export const WEEKDAY_OPTIONS = [
   { value: 6, short: 'T7', full: 'Thứ Bảy' },
   { value: 7, short: 'CN', full: 'Chủ Nhật' },
 ] as const;
+
+export const TIME_OF_DAY_ORDER: readonly HabitTimeOfDay[] = [
+  'morning',
+  'afternoon',
+  'evening',
+  'anytime',
+] as const;
+
+export const HABIT_TIME_OF_DAY_META: Record<
+  HabitTimeOfDay,
+  { label: string; shortLabel: string; icon: LucideIcon }
+> = {
+  morning: { label: 'Buổi sáng', shortLabel: 'Sáng', icon: Sunrise },
+  afternoon: { label: 'Buổi chiều', shortLabel: 'Chiều', icon: Sun },
+  evening: { label: 'Buổi tối', shortLabel: 'Tối', icon: Moon },
+  anytime: { label: 'Bất kỳ lúc nào', shortLabel: 'Bất kỳ', icon: Clock },
+};
 
 export function formatScheduleLabel(days: number[]): string {
   const sorted = Array.from(new Set(days)).sort((a, b) => a - b);

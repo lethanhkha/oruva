@@ -21,6 +21,7 @@ import {
   formatViShortDate,
   HABIT_COLOR_META,
   HABIT_ICON_MAP,
+  HABIT_TIME_OF_DAY_META,
 } from '@/lib/habitVisuals';
 
 export interface HabitDetailPageProps {
@@ -189,6 +190,11 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
                           ? `Mục tiêu: ${formatViNumber(data.habit.targetValue)}${unitSuffix} (mỗi lần +${formatViNumber(data.habit.stepValue)})`
                           : 'Loại: Đánh dấu xong'}
                       </span>
+                      {data.habit.timeOfDay !== 'anytime' && (
+                        <span className="rounded-full bg-accent-soft px-2.5 py-1 font-medium text-accent">
+                          Khung giờ: {HABIT_TIME_OF_DAY_META[data.habit.timeOfDay].label}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

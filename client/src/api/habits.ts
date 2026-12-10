@@ -265,3 +265,49 @@ export function useUpsertHabitLog(options?: {
     },
   });
 }
+
+export function useReorderHabits() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    { ok: boolean },
+    ApiError,
+    string[],
+    { previousActive?: HabitWithStreakDto[] }
+  >({
+    mutationFn: (habitIds) =>
+      apiFetch<{ ok: boolean }>('/api/v1/habits/reorder', {
+        method: 'PATCH',
+        body: JSON.stringify({ habitIds }),
+      }),
+    onMutate: async (habitIds) => {
+      const key = habitsQueryKey(false);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previousActive = queryClient.getQueryData<HabitWithStreakDto[]>(key);
+
+      if (previousActive) {
+        const map = new Map(previousActive.map((h) => [h.id, h]));
+        const reordered = habitIds
+          .map((id, idx) => {
+            const item = map.get(id);
+            return item ? { ...item, sortOrder: idx } : null;
+          })
+          .filter((item): item is HabitWithStreakDto => item !== null);
+        if (reordered.length === previousActive.length) {
+          queryClient.setQueryData(key, reordered);
+        }
+      }
+
+      return { previousActive };
+    },
+    onError: (_err, _habitIds, context) => {
+      if (context?.previousActive) {
+        queryClient.setQueryData(habitsQueryKey(false), context.previousActive);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY });
+    },
+  });
+}

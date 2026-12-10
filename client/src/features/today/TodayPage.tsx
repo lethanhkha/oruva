@@ -32,6 +32,8 @@ import {
   formatVietnameseFullDate,
   formatViShortDate,
   getGreetingByHour,
+  HABIT_TIME_OF_DAY_META,
+  TIME_OF_DAY_ORDER,
   WEEKDAY_OPTIONS,
 } from '@/lib/habitVisuals';
 import { AnimatedNumber, EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motion';
@@ -387,28 +389,80 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
           {data && data.totalActiveHabits > 0 && (
             <>
               {/* CẦN LÀM */}
-              {todoHabits.length > 0 && (
-                <div className="space-y-2.5">
-                  <h2 className="text-label-sm text-text-secondary">
-                    Cần làm · {todoHabits.length}
-                  </h2>
-                  <div className="space-y-2.5">
-                    <AnimatePresence initial={false}>
-                      {todoHabits.map((item) => (
-                        <TodayHabitCard
-                          key={item.habit.id}
-                          item={item}
-                          onUpdateValue={handleUpdateValue}
-                          onUpdateNote={(id, nextNote) =>
-                            handleUpdateNote(id, item.log.value, nextNote)
-                          }
-                          onEditHabit={onEditHabit}
-                        />
-                      ))}
-                    </AnimatePresence>
+              {todoHabits.length > 0 && (() => {
+                const hasTimeOfDayGroups = todoHabits.some(
+                  (item) => item.habit.timeOfDay !== 'anytime',
+                );
+
+                if (!hasTimeOfDayGroups) {
+                  return (
+                    <div className="space-y-2.5">
+                      <h2 className="text-label-sm text-text-secondary">
+                        Cần làm · {todoHabits.length}
+                      </h2>
+                      <div className="space-y-2.5">
+                        <AnimatePresence initial={false}>
+                          {todoHabits.map((item) => (
+                            <TodayHabitCard
+                              key={item.habit.id}
+                              item={item}
+                              onUpdateValue={handleUpdateValue}
+                              onUpdateNote={(id, nextNote) =>
+                                handleUpdateNote(id, item.log.value, nextNote)
+                              }
+                              onEditHabit={onEditHabit}
+                            />
+                          ))}
+                        </AnimatePresence>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-4">
+                    <h2 className="text-label-sm text-text-secondary">
+                      Cần làm · {todoHabits.length}
+                    </h2>
+                    {TIME_OF_DAY_ORDER.map((slot) => {
+                      const groupItems = todoHabits.filter((item) => item.habit.timeOfDay === slot);
+                      if (groupItems.length === 0) return null;
+                      const slotMeta = HABIT_TIME_OF_DAY_META[slot];
+                      const SlotIcon = slotMeta.icon;
+
+                      return (
+                        <div key={slot} className="space-y-2">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
+                            <SlotIcon
+                              className="h-3.5 w-3.5 text-accent"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {slotMeta.label} · {groupItems.length}
+                            </span>
+                          </div>
+                          <div className="space-y-2.5">
+                            <AnimatePresence initial={false}>
+                              {groupItems.map((item) => (
+                                <TodayHabitCard
+                                  key={item.habit.id}
+                                  item={item}
+                                  onUpdateValue={handleUpdateValue}
+                                  onUpdateNote={(id, nextNote) =>
+                                    handleUpdateNote(id, item.log.value, nextNote)
+                                  }
+                                  onEditHabit={onEditHabit}
+                                />
+                              ))}
+                            </AnimatePresence>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Scheduled empty on this specific weekday */}
               {data.scheduledHabits.length === 0 && (
