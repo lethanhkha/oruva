@@ -462,4 +462,76 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
     const unauthRes = await app.request('/api/v1/stats/overview');
     expect(unauthRes.status).toBe(401);
   });
+
+  it('Điều hướng kỳ trước (offset < 0) và tính chênh lệch so sánh kỳ liền trước', async () => {
+    const { app, registerUser } = createTestContext('2026-12-04T10:00:00+07:00');
+    const cookie = await registerUser('compare@oruva.vn', 'So Sánh');
+
+    const createRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Đọc sách',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    const habit = ((await createRes.json()) as { habit: HabitWithStreakDto }).habit;
+
+    // Tuần trước (2026-11-23..2026-11-29): hoàn thành 2/7 ngày -> 29%
+    for (const date of ['2026-11-23', '2026-11-24']) {
+      await app.request(`/api/v1/habits/${habit.id}/logs/${date}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ value: 1 }),
+      });
+    }
+
+    // Tuần này (2026-11-30..2026-12-04): hoàn thành 4/5 ngày -> 80%
+    for (const date of ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03']) {
+      await app.request(`/api/v1/habits/${habit.id}/logs/${date}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ value: 1 }),
+      });
+    }
+
+    const week0Res = await app.request('/api/v1/stats/overview?range=week&offset=0', {
+      headers: { Cookie: cookie },
+    });
+    expect(week0Res.status).toBe(200);
+    const week0 = (await week0Res.json()) as StatsOverviewResponseDto;
+    expect(week0.period.offset).toBe(0);
+    expect(week0.period.canGoNext).toBe(false);
+    expect(week0.period.label).toContain('Tuần này');
+    expect(week0.summary.completionRate).toBe(80);
+    expect(week0.comparison.previousCompletionRate).toBe(29);
+    expect(week0.comparison.completionRateDelta).toBe(51);
+    expect(week0.comparison.perfectDaysDelta).toBe(2);
+    expect(week0.comparison.completedCheckinsDelta).toBe(2);
+
+    const weekPrevRes = await app.request('/api/v1/stats/overview?range=week&offset=-1', {
+      headers: { Cookie: cookie },
+    });
+    expect(weekPrevRes.status).toBe(200);
+    const weekPrev = (await weekPrevRes.json()) as StatsOverviewResponseDto;
+    expect(weekPrev.period.offset).toBe(-1);
+    expect(weekPrev.period.canGoNext).toBe(true);
+    expect(weekPrev.period.label).toContain('Tuần trước');
+    expect(weekPrev.summary.completionRate).toBe(29);
+    expect(weekPrev.comparison.completionRateDelta).toBe(29);
+
+    const monthPrevRes = await app.request('/api/v1/stats/overview?range=month&offset=-1', {
+      headers: { Cookie: cookie },
+    });
+    expect(monthPrevRes.status).toBe(200);
+    const monthPrev = (await monthPrevRes.json()) as StatsOverviewResponseDto;
+    expect(monthPrev.period.label).toBe('Tháng 11/2026');
+    expect(monthPrev.period.canGoNext).toBe(true);
+
+    const futureRes = await app.request('/api/v1/stats/overview?range=week&offset=1', {
+      headers: { Cookie: cookie },
+    });
+    expect(futureRes.status).toBe(400);
+  });
 });

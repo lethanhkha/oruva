@@ -14,6 +14,12 @@ export const statsOverviewQuerySchema = z.object({
     .min(1, 'Tối thiểu 1 tháng')
     .max(12, 'Tối đa 12 tháng')
     .default(6),
+  offset: z.coerce
+    .number()
+    .int('Độ lệch kỳ phải là số nguyên')
+    .min(-52, 'Chỉ hỗ trợ xem lại tối đa 52 kỳ trước')
+    .max(0, 'Không thể xem kỳ trong tương lai')
+    .default(0),
 });
 export type StatsOverviewQuery = z.infer<typeof statsOverviewQuerySchema>;
 
@@ -84,9 +90,28 @@ export interface StatsOverviewSummaryDto {
   activeHabitsCount: number;
 }
 
+export interface StatsPeriodMetaDto {
+  offset: number;
+  label: string;
+  startDate: string;
+  endDate: string;
+  canGoNext: boolean;
+}
+
+export interface StatsPeriodComparisonDto {
+  previousCompletionRate: number;
+  completionRateDelta: number;
+  previousPerfectDays: number;
+  perfectDaysDelta: number;
+  previousCompletedCheckins: number;
+  completedCheckinsDelta: number;
+}
+
 export interface StatsOverviewResponseDto {
   range: StatsRange;
   todayDate: string;
+  period: StatsPeriodMetaDto;
+  comparison: StatsPeriodComparisonDto;
   summary: StatsOverviewSummaryDto;
   dailySeries: StatsDailySeriesItemDto[];
   heatmap: HeatmapDayDto[];

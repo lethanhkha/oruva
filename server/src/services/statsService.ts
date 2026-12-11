@@ -14,6 +14,8 @@ import {
   type StatsHabitQuery,
   type StatsOverviewQuery,
   type StatsOverviewResponseDto,
+  type StatsPeriodComparisonDto,
+  type StatsPeriodMetaDto,
   type TopHabitStatDto,
 } from '@oruva/shared';
 import { AppError } from '../lib/errors.js';
@@ -60,6 +62,17 @@ function formatDayMonth(dateStr: string): string {
 
 function getDaysInCalendarMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function shiftYearMonth(
+  year: number,
+  month: number,
+  deltaMonths: number,
+): { year: number; month: number } {
+  const totalMonths = year * 12 + (month - 1) + deltaMonths;
+  const nextYear = Math.floor(totalMonths / 12);
+  const nextMonth = ((totalMonths % 12) + 12) % 12 + 1;
+  return { year: nextYear, month: nextMonth };
 }
 
 function getMondayAlignedHeatmapStart(todayDate: string, months: number): string {
@@ -164,13 +177,34 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         };
       });
 
-      // 2. Range dates & Daily / Weekly series
+      // 2. Range dates, previous period dates & Daily / Weekly series
       let rangeDates: string[];
+      let prevRangeDates: string[];
       let dailySeries: StatsDailySeriesItemDto[];
+      let period: StatsPeriodMetaDto;
 
       if (query.range === 'week') {
-        const weekDates = getWeekDateStrings(todayDate);
+        const anchorDate = addDaysToDateString(todayDate, query.offset * 7);
+        const weekDates = getWeekDateStrings(anchorDate);
+        const weekStart = weekDates[0]!;
+        const weekEnd = weekDates[6]!;
         rangeDates = weekDates.filter((d) => d <= todayDate);
+        prevRangeDates = getWeekDateStrings(addDaysToDateString(anchorDate, -7));
+
+        const rangeLabel = `${formatDayMonth(weekStart)} – ${formatDayMonth(weekEnd)}`;
+        period = {
+          offset: query.offset,
+          label:
+            query.offset === 0
+              ? `Tuần này (${rangeLabel})`
+              : query.offset === -1
+                ? `Tuần trước (${rangeLabel})`
+                : rangeLabel,
+          startDate: weekStart,
+          endDate: weekEnd,
+          canGoNext: query.offset < 0,
+        };
+
         dailySeries = weekDates.map((dateStr, idx) => {
           if (dateStr > todayDate) {
             return {
@@ -194,13 +228,31 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         });
       } else {
         const [yearStr, monthStr] = todayDate.split('-');
-        const year = Number(yearStr);
-        const month = Number(monthStr);
-        const totalDaysInMonth = getDaysInCalendarMonth(year, month);
-        const monthPrefix = `${yearStr}-${monthStr}`;
-        const firstOfMonth = `${monthPrefix}-01`;
+        const target = shiftYearMonth(Number(yearStr), Number(monthStr), query.offset);
+        const prevTarget = shiftYearMonth(target.year, target.month, -1);
 
-        rangeDates = enumerateDates(firstOfMonth, todayDate);
+        const totalDaysInMonth = getDaysInCalendarMonth(target.year, target.month);
+        const monthPrefix = `${target.year}-${String(target.month).padStart(2, '0')}`;
+        const firstOfMonth = `${monthPrefix}-01`;
+        const lastOfMonth = `${monthPrefix}-${String(totalDaysInMonth).padStart(2, '0')}`;
+        const effectiveEnd = lastOfMonth <= todayDate ? lastOfMonth : todayDate;
+
+        rangeDates = firstOfMonth <= effectiveEnd ? enumerateDates(firstOfMonth, effectiveEnd) : [];
+
+        const prevTotalDays = getDaysInCalendarMonth(prevTarget.year, prevTarget.month);
+        const prevPrefix = `${prevTarget.year}-${String(prevTarget.month).padStart(2, '0')}`;
+        prevRangeDates = enumerateDates(
+          `${prevPrefix}-01`,
+          `${prevPrefix}-${String(prevTotalDays).padStart(2, '0')}`,
+        );
+
+        period = {
+          offset: query.offset,
+          label: `Tháng ${target.month}/${target.year}`,
+          startDate: firstOfMonth,
+          endDate: lastOfMonth,
+          canGoNext: query.offset < 0,
+        };
 
         // Group calendar month into 4-5 weekly buckets (1-7, 8-14, 15-21, 22-28, 29-end)
         const buckets: Array<{ startDay: number; endDay: number }> = [];
@@ -235,7 +287,7 @@ export function createStatsService(options: StatsServiceOptions = {}) {
           return {
             key: `${monthPrefix}-w${idx + 1}`,
             label: `Tuần ${idx + 1}`,
-            sublabel: `${bucket.startDay}–${bucket.endDay}/${month}`,
+            sublabel: `${bucket.startDay}–${bucket.endDay}/${target.month}`,
             completedCount: completedTotalSum,
             scheduledCount: scheduledSum,
             percentage,
@@ -243,26 +295,45 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         });
       }
 
-      // 3. Summary KPIs
-      let totalScheduled = 0;
-      let totalCompletedScheduled = 0;
-      let totalCompletedCheckins = 0;
-      let perfectDays = 0;
+      // 3. Summary KPIs & Period Comparison
+      const summarizeDates = (dates: string[]) => {
+        let totalScheduled = 0;
+        let totalCompletedScheduled = 0;
+        let totalCompletedCheckins = 0;
+        let perfectDays = 0;
 
-      for (const dateStr of rangeDates) {
-        const stats = computeDayStats(dateStr);
-        totalScheduled += stats.scheduledCount;
-        totalCompletedScheduled += stats.completedScheduled;
-        totalCompletedCheckins += stats.completedCount;
-        if (stats.scheduledCount > 0 && stats.completedScheduled >= stats.scheduledCount) {
-          perfectDays += 1;
+        for (const dateStr of dates) {
+          const stats = computeDayStats(dateStr);
+          totalScheduled += stats.scheduledCount;
+          totalCompletedScheduled += stats.completedScheduled;
+          totalCompletedCheckins += stats.completedCount;
+          if (stats.scheduledCount > 0 && stats.completedScheduled >= stats.scheduledCount) {
+            perfectDays += 1;
+          }
         }
-      }
 
-      const completionRate =
-        totalScheduled > 0
-          ? Math.min(100, Math.round((totalCompletedScheduled / totalScheduled) * 100))
-          : 0;
+        const completionRate =
+          totalScheduled > 0
+            ? Math.min(100, Math.round((totalCompletedScheduled / totalScheduled) * 100))
+            : 0;
+
+        return { completionRate, perfectDays, totalCompletedCheckins };
+      };
+
+      const currentSummary = summarizeDates(rangeDates);
+      const prevSummary = summarizeDates(prevRangeDates);
+
+      const comparison: StatsPeriodComparisonDto = {
+        previousCompletionRate: prevSummary.completionRate,
+        completionRateDelta: currentSummary.completionRate - prevSummary.completionRate,
+        previousPerfectDays: prevSummary.perfectDays,
+        perfectDaysDelta: currentSummary.perfectDays - prevSummary.perfectDays,
+        previousCompletedCheckins: prevSummary.totalCompletedCheckins,
+        completedCheckinsDelta:
+          currentSummary.totalCompletedCheckins - prevSummary.totalCompletedCheckins,
+      };
+
+      const { completionRate, perfectDays, totalCompletedCheckins } = currentSummary;
 
       let longestStreak = 0;
       for (const streak of streakByHabit.values()) {
@@ -322,6 +393,8 @@ export function createStatsService(options: StatsServiceOptions = {}) {
       return {
         range: query.range,
         todayDate,
+        period,
+        comparison,
         summary: {
           completionRate,
           perfectDays,

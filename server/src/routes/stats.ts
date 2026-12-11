@@ -21,6 +21,7 @@ export function createStatsRoutes(deps: StatsRouteDeps) {
     const query = statsOverviewQuerySchema.parse({
       range: c.req.query('range'),
       months: c.req.query('months'),
+      offset: c.req.query('offset'),
     });
 
     const result = await deps.statsService.getOverview(user.id, user.timezone, query);

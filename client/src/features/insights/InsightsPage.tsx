@@ -7,6 +7,7 @@ import {
   BarChart3,
   CalendarCheck2,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   Flame,
   RefreshCw,
@@ -20,10 +21,27 @@ import { AnimatedNumber, EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 import { formatViShortDate, HABIT_COLOR_META, HABIT_ICON_MAP } from '@/lib/habitVisuals';
 
+function renderDeltaBadge(delta: number, suffix = '') {
+  const formatted = delta > 0 ? `+${delta}${suffix}` : `${delta}${suffix}`;
+  const toneClass =
+    delta > 0
+      ? 'bg-accent-soft text-accent'
+      : delta < 0
+        ? 'bg-danger-soft text-danger'
+        : 'bg-surface-muted text-text-muted';
+
+  return (
+    <span className={cn('font-stat rounded-full px-2 py-0.5 text-[11px] font-semibold', toneClass)}>
+      {formatted}
+    </span>
+  );
+}
+
 export function InsightsPage() {
   const [range, setRange] = useState<StatsRange>('week');
+  const [offset, setOffset] = useState(0);
   const [hoveredBarKey, setHoveredBarKey] = useState<string | null>(null);
-  const statsQuery = useStatsOverview(range, 6);
+  const statsQuery = useStatsOverview(range, 6, offset);
   const data = statsQuery.data;
 
   const heatmapCells = useMemo<HeatmapCellItem[]>(() => {
@@ -61,44 +79,84 @@ export function InsightsPage() {
           </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Khoảng thời gian thống kê"
-          className="inline-flex self-start rounded-xl border border-border-subtle bg-surface p-1 sm:self-auto"
-        >
-          {(
-            [
-              { value: 'week', label: 'Tuần này' },
-              { value: 'month', label: 'Tháng này' },
-            ] as const
-          ).map((option) => {
-            const active = range === option.value;
-            return (
+        <div className="flex flex-wrap items-center gap-2.5">
+          {data && data.summary.activeHabitsCount > 0 && (
+            <div className="inline-flex items-center gap-1 rounded-xl border border-border-subtle bg-surface p-1">
               <button
-                key={option.value}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setRange(option.value)}
-                className={cn(
-                  'relative min-h-[40px] cursor-pointer rounded-lg px-4 text-sm font-semibold transition-colors',
-                  active
-                    ? 'text-accent-on'
-                    : 'text-text-secondary hover:text-text-primary',
-                )}
+                onClick={() => setOffset((prev) => Math.max(-52, prev - 1))}
+                disabled={offset <= -52}
+                aria-label={range === 'week' ? 'Tuần trước' : 'Tháng trước'}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {active && (
-                  <motion.span
-                    layoutId="insights-range-active"
-                    transition={SPRING_NAV}
-                    className="absolute inset-0 rounded-lg bg-accent"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10">{option.label}</span>
+                <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
-            );
-          })}
+              <span className="font-stat px-2 text-xs font-semibold text-text-primary sm:text-sm">
+                {data.period.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => setOffset((prev) => Math.min(0, prev + 1))}
+                disabled={offset >= 0}
+                aria-label={range === 'week' ? 'Tuần sau' : 'Tháng sau'}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              </button>
+              {offset < 0 && (
+                <button
+                  type="button"
+                  onClick={() => setOffset(0)}
+                  className="cursor-pointer rounded-lg bg-accent-soft px-2.5 py-1.5 text-xs font-semibold text-accent transition-colors hover:bg-accent hover:text-accent-on"
+                >
+                  Về hiện tại
+                </button>
+              )}
+            </div>
+          )}
+
+          <div
+            role="tablist"
+            aria-label="Khoảng thời gian thống kê"
+            className="inline-flex self-start rounded-xl border border-border-subtle bg-surface p-1 sm:self-auto"
+          >
+            {(
+              [
+                { value: 'week', label: 'Tuần này' },
+                { value: 'month', label: 'Tháng này' },
+              ] as const
+            ).map((option) => {
+              const active = range === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setRange(option.value);
+                    setOffset(0);
+                  }}
+                  className={cn(
+                    'relative min-h-[40px] cursor-pointer rounded-lg px-4 text-sm font-semibold transition-colors',
+                    active
+                      ? 'text-accent-on'
+                      : 'text-text-secondary hover:text-text-primary',
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="insights-range-active"
+                      transition={SPRING_NAV}
+                      className="absolute inset-0 rounded-lg bg-accent"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{option.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -193,9 +251,10 @@ export function InsightsPage() {
               <p className="text-stat-lg font-stat text-text-primary">
                 <AnimatedNumber value={data.summary.completionRate} suffix="%" />
               </p>
-              <p className="text-xs text-text-muted">
-                {range === 'week' ? 'Trong tuần này' : 'Trong tháng này'}
-              </p>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
+                {renderDeltaBadge(data.comparison.completionRateDelta, '%')}
+                <span>{range === 'week' ? 'so với tuần trước' : 'so với tháng trước'}</span>
+              </div>
             </Card>
 
             <Card className="space-y-2">
@@ -217,7 +276,10 @@ export function InsightsPage() {
                 <AnimatedNumber value={data.summary.perfectDays} />{' '}
                 <span className="text-sm font-medium text-text-muted">ngày</span>
               </p>
-              <p className="text-xs text-text-muted">Hoàn thành trọn vẹn lịch trong ngày</p>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
+                {renderDeltaBadge(data.comparison.perfectDaysDelta, ' ngày')}
+                <span>{range === 'week' ? 'so với tuần trước' : 'so với tháng trước'}</span>
+              </div>
             </Card>
 
             <Card className="space-y-2">
@@ -252,10 +314,10 @@ export function InsightsPage() {
               <p className="text-stat-lg font-stat text-text-primary">
                 <AnimatedNumber value={data.summary.totalCompletedCheckins} />
               </p>
-              <p className="text-xs text-text-muted">
-                Trên <span className="font-stat">{data.summary.activeHabitsCount}</span> thói quen
-                đang theo dõi
-              </p>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
+                {renderDeltaBadge(data.comparison.completedCheckinsDelta)}
+                <span>{range === 'week' ? 'so với tuần trước' : 'so với tháng trước'}</span>
+              </div>
             </Card>
           </div>
 
