@@ -1,7 +1,7 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { HabitColorToken, HabitIconName, HabitTimeOfDay, HabitType } from '@oruva/shared';
 import { getDb } from '../db/client.js';
-import { habitLogs, habits } from '../db/schema.js';
+import { habitLogs, habits, habitStreakFreezes } from '../db/schema.js';
 
 export type StoredHabit = {
   id: string;
@@ -34,6 +34,22 @@ export type StoredHabitLog = {
   note: string | null;
   createdAt: Date;
   updatedAt: Date;
+};
+
+export type StoredStreakFreeze = {
+  id: string;
+  habitId: string;
+  userId: string;
+  freezeDate: string;
+  monthKey: string;
+  createdAt: Date;
+};
+
+export type CreateStreakFreezeRecordInput = {
+  habitId: string;
+  userId: string;
+  freezeDate: string;
+  monthKey: string;
 };
 
 export type CreateHabitRecordInput = {
@@ -100,6 +116,10 @@ export interface HabitRepository {
     logDate: string,
   ): Promise<StoredHabitLog | null>;
   upsertHabitLog(input: UpsertHabitLogRecordInput): Promise<StoredHabitLog>;
+  findStreakFreezesByHabitIds(userId: string, habitIds: string[]): Promise<StoredStreakFreeze[]>;
+  findStreakFreezesByHabitId(userId: string, habitId: string): Promise<StoredStreakFreeze[]>;
+  countStreakFreezesForUserInMonth(userId: string, monthKey: string): Promise<number>;
+  createStreakFreeze(input: CreateStreakFreezeRecordInput): Promise<StoredStreakFreeze>;
 }
 
 function mapHabitRow(row: typeof habits.$inferSelect): StoredHabit {
@@ -136,6 +156,17 @@ function mapHabitLogRow(row: typeof habitLogs.$inferSelect): StoredHabitLog {
     note: row.note ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+function mapStreakFreezeRow(row: typeof habitStreakFreezes.$inferSelect): StoredStreakFreeze {
+  return {
+    id: row.id,
+    habitId: row.habitId,
+    userId: row.userId,
+    freezeDate: row.freezeDate,
+    monthKey: row.monthKey,
+    createdAt: row.createdAt,
   };
 }
 
@@ -324,6 +355,63 @@ export function createDrizzleHabitRepository(): HabitRepository {
         .returning();
 
       return mapHabitLogRow(row!);
+    },
+
+    async findStreakFreezesByHabitIds(userId, habitIds) {
+      if (habitIds.length === 0) return [];
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(habitStreakFreezes)
+        .where(
+          and(
+            eq(habitStreakFreezes.userId, userId),
+            inArray(habitStreakFreezes.habitId, habitIds),
+          ),
+        )
+        .orderBy(desc(habitStreakFreezes.freezeDate));
+
+      return rows.map(mapStreakFreezeRow);
+    },
+
+    async findStreakFreezesByHabitId(userId, habitId) {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(habitStreakFreezes)
+        .where(
+          and(eq(habitStreakFreezes.userId, userId), eq(habitStreakFreezes.habitId, habitId)),
+        )
+        .orderBy(desc(habitStreakFreezes.freezeDate));
+
+      return rows.map(mapStreakFreezeRow);
+    },
+
+    async countStreakFreezesForUserInMonth(userId, monthKey) {
+      const db = getDb();
+      const [result] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(habitStreakFreezes)
+        .where(
+          and(eq(habitStreakFreezes.userId, userId), eq(habitStreakFreezes.monthKey, monthKey)),
+        );
+
+      return Number(result?.count ?? 0);
+    },
+
+    async createStreakFreeze(input) {
+      const db = getDb();
+      const [row] = await db
+        .insert(habitStreakFreezes)
+        .values({
+          habitId: input.habitId,
+          userId: input.userId,
+          freezeDate: input.freezeDate,
+          monthKey: input.monthKey,
+        })
+        .returning();
+
+      return mapStreakFreezeRow(row!);
     },
   };
 }

@@ -110,8 +110,30 @@ export const habitLogs = pgTable(
   ],
 );
 
+export const habitStreakFreezes = pgTable(
+  'habit_streak_freezes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    habitId: uuid('habit_id')
+      .notNull()
+      .references(() => habits.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    freezeDate: date('freeze_date').notNull(),
+    monthKey: varchar('month_key', { length: 7 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('habit_streak_freezes_habit_date_unique').on(table.habitId, table.freezeDate),
+    index('habit_streak_freezes_user_month_idx').on(table.userId, table.monthKey),
+    index('habit_streak_freezes_user_habit_idx').on(table.userId, table.habitId),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type SessionRow = typeof sessions.$inferSelect;
 export type HabitRow = typeof habits.$inferSelect;
 export type HabitLogRow = typeof habitLogs.$inferSelect;
+export type HabitStreakFreezeRow = typeof habitStreakFreezes.$inferSelect;

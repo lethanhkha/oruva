@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { MilestonesEvaluation } from '../milestones.js';
 import type { HeatmapLevel } from '../streak.js';
 import {
   habitColorTokenSchema,
@@ -15,6 +16,8 @@ import {
   type HabitDto,
   type HabitIconName,
   type HabitStreakDto,
+  type HabitStreakFreezeInfoDto,
+  type StreakFreezeQuotaDto,
 } from './habit.js';
 
 export const statsRangeSchema = z.enum(['week', 'month']);
@@ -59,6 +62,7 @@ export interface HabitHeatmapDayDto {
   date: string; // YYYY-MM-DD
   completed: boolean;
   isScheduled: boolean;
+  isFrozen: boolean;
   value: number;
   targetSnapshot: number;
   percentage: number;
@@ -136,12 +140,18 @@ export interface HabitStatsResponseDto {
   habit: HabitDto;
   todayDate: string;
   streak: HabitStreakDto;
+  streakFreeze: HabitStreakFreezeInfoDto;
   completionRate30d: number;
   completedDays30d: number;
   scheduledDays30d: number;
   totalCompletedDays: number;
   heatmap: HabitHeatmapDayDto[];
   recentNotes: HabitNoteItemDto[];
+}
+
+export interface MilestonesResponseDto {
+  milestones: MilestonesEvaluation;
+  streakFreeze: StreakFreezeQuotaDto;
 }
 
 export const ORUVA_EXPORT_SCHEMA_VERSION = 1 as const;

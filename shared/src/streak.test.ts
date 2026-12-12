@@ -3,6 +3,7 @@ import {
   addDaysToDateString,
   calculateSmartStreak,
   computeHeatmapLevel,
+  findLatestFreezableMissedDate,
   getIsoWeekday,
   getWeekDateStrings,
   isValidDateString,
@@ -119,5 +120,40 @@ describe('Date & Smart Streak Engine (@oruva/shared)', () => {
     expect(computeHeatmapLevel(76)).toBe(4);
     expect(computeHeatmapLevel(100)).toBe(4);
     expect(computeHeatmapLevel(130)).toBe(4);
+  });
+
+  it('Streak Freeze bridges a missed scheduled day without adding +1 and detects latest freezable date', () => {
+    const daily = [1, 2, 3, 4, 5, 6, 7];
+    const logs = [
+      { logDate: '2026-12-08', completed: true },
+      { logDate: '2026-12-09', completed: true },
+      { logDate: '2026-12-10', completed: true },
+      // Missed 2026-12-11
+      { logDate: '2026-12-12', completed: true },
+    ];
+
+    // Without freeze: streak broken on 2026-12-11 -> current = 1, longest = 3
+    expect(calculateSmartStreak(daily, logs, '2026-12-12')).toEqual({
+      current: 1,
+      longest: 3,
+    });
+
+    // Latest freezable missed date should be 2026-12-11
+    expect(findLatestFreezableMissedDate(daily, logs, '2026-12-12')).toBe('2026-12-11');
+
+    // With freeze on 2026-12-11: streak bridged -> current = 4, longest = 4
+    expect(calculateSmartStreak(daily, logs, '2026-12-12', ['2026-12-11'])).toEqual({
+      current: 4,
+      longest: 4,
+    });
+
+    // After freezing 2026-12-11, no other missed date exists
+    expect(findLatestFreezableMissedDate(daily, logs, '2026-12-12', ['2026-12-11'])).toBeNull();
+  });
+
+  it('does not offer freeze when there is no completed log before the missed date', () => {
+    const daily = [1, 2, 3, 4, 5, 6, 7];
+    const logs = [{ logDate: '2026-12-12', completed: true }];
+    expect(findLatestFreezableMissedDate(daily, logs, '2026-12-12')).toBeNull();
   });
 });

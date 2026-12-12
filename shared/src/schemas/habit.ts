@@ -170,6 +170,39 @@ export const upsertHabitLogSchema = z.object({
 });
 export type UpsertHabitLogInput = z.infer<typeof upsertHabitLogSchema>;
 
+export const activateStreakFreezeSchema = z.object({
+  date: dateStringSchema.optional(),
+});
+export type ActivateStreakFreezeInput = z.infer<typeof activateStreakFreezeSchema>;
+
+export interface StreakFreezeQuotaDto {
+  monthKey: string; // YYYY-MM
+  monthlyLimit: number;
+  usedThisMonth: number;
+  remaining: number;
+}
+
+export type StreakFreezeBlockedReason =
+  | 'NO_MISSED_DAY'
+  | 'QUOTA_EXCEEDED'
+  | 'HABIT_ARCHIVED'
+  | null;
+
+export interface HabitStreakFreezeInfoDto {
+  quota: StreakFreezeQuotaDto;
+  frozenDates: string[];
+  eligibleDate: string | null;
+  projectedStreak: number | null;
+  canFreeze: boolean;
+  blockedReason: StreakFreezeBlockedReason;
+}
+
+export interface ActivateStreakFreezeResponseDto {
+  freezeDate: string;
+  streak: HabitStreakDto;
+  streakFreeze: HabitStreakFreezeInfoDto;
+}
+
 export interface HabitStreakDto {
   current: number;
   longest: number;

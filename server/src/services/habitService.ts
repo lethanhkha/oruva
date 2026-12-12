@@ -1,8 +1,13 @@
 import {
+  addDaysToDateString,
   calculateSmartStreak,
+  findLatestFreezableMissedDate,
   getDateStringInTimezone,
   getIsoWeekday,
   isValidDateString,
+  STREAK_FREEZE_MAX_LOOKBACK_DAYS,
+  STREAK_FREEZE_MONTHLY_LIMIT,
+  type ActivateStreakFreezeResponseDto,
   type CreateHabitInput,
   type HabitDto,
   type HabitLogDto,
@@ -19,7 +24,9 @@ import {
   type HabitRepository,
   type StoredHabit,
   type StoredHabitLog,
+  type StoredStreakFreeze,
 } from '../repositories/habitRepository.js';
+import { buildHabitStreakFreezeInfo } from './streakFreezeHelper.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -80,12 +87,18 @@ export function createHabitService(options: HabitServiceOptions = {}) {
     habit: StoredHabit,
     logs: StoredHabitLog[],
     referenceDate: string,
+    freezes: StoredStreakFreeze[] = [],
   ) => {
     const effectiveRefDate =
       habit.isArchived && habit.archivedAt
         ? getDateStringInTimezone(habit.archivedAt, 'Asia/Ho_Chi_Minh')
         : referenceDate;
-    return calculateSmartStreak(habit.scheduleDays, logs, effectiveRefDate);
+    return calculateSmartStreak(
+      habit.scheduleDays,
+      logs,
+      effectiveRefDate,
+      freezes.map((f) => f.freezeDate),
+    );
   };
 
   return {
@@ -98,10 +111,11 @@ export function createHabitService(options: HabitServiceOptions = {}) {
       if (userHabits.length === 0) return [];
 
       const todayDate = getDateStringInTimezone(getNow(), timezone);
-      const logs = await repo.findLogsByHabitIds(
-        userId,
-        userHabits.map((h) => h.id),
-      );
+      const habitIds = userHabits.map((h) => h.id);
+      const [logs, freezes] = await Promise.all([
+        repo.findLogsByHabitIds(userId, habitIds),
+        repo.findStreakFreezesByHabitIds(userId, habitIds),
+      ]);
 
       const logsByHabit = new Map<string, StoredHabitLog[]>();
       for (const log of logs) {
@@ -110,8 +124,16 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         logsByHabit.set(log.habitId, list);
       }
 
+      const freezesByHabit = new Map<string, string[]>();
+      for (const freeze of freezes) {
+        const list = freezesByHabit.get(freeze.habitId) ?? [];
+        list.push(freeze.freezeDate);
+        freezesByHabit.set(freeze.habitId, list);
+      }
+
       return userHabits.map((habit) => {
         const habitLogsList = logsByHabit.get(habit.id) ?? [];
+        const frozenDates = freezesByHabit.get(habit.id) ?? [];
         const refDate =
           habit.isArchived && habit.archivedAt
             ? getDateStringInTimezone(habit.archivedAt, timezone)
@@ -119,7 +141,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
 
         return {
           ...toHabitDto(habit),
-          streak: calculateSmartStreak(habit.scheduleDays, habitLogsList, refDate),
+          streak: calculateSmartStreak(habit.scheduleDays, habitLogsList, refDate, frozenDates),
         };
       });
     },
@@ -187,7 +209,10 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         throw new AppError(404, 'HABIT_NOT_FOUND', 'Không tìm thấy thói quen');
       }
 
-      const logs = await repo.findLogsByHabitId(userId, habitId);
+      const [logs, freezes] = await Promise.all([
+        repo.findLogsByHabitId(userId, habitId),
+        repo.findStreakFreezesByHabitId(userId, habitId),
+      ]);
       const todayDate = getDateStringInTimezone(getNow(), timezone);
       const refDate =
         updated.isArchived && updated.archivedAt
@@ -196,7 +221,12 @@ export function createHabitService(options: HabitServiceOptions = {}) {
 
       return {
         ...toHabitDto(updated),
-        streak: calculateSmartStreak(updated.scheduleDays, logs, refDate),
+        streak: calculateSmartStreak(
+          updated.scheduleDays,
+          logs,
+          refDate,
+          freezes.map((f) => f.freezeDate),
+        ),
       };
     },
 
@@ -213,7 +243,10 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         throw new AppError(404, 'HABIT_NOT_FOUND', 'Không tìm thấy thói quen');
       }
 
-      const logs = await repo.findLogsByHabitId(userId, habitId);
+      const [logs, freezes] = await Promise.all([
+        repo.findLogsByHabitId(userId, habitId),
+        repo.findStreakFreezesByHabitId(userId, habitId),
+      ]);
       const todayDate = getDateStringInTimezone(getNow(), timezone);
       const refDate =
         updated.isArchived && updated.archivedAt
@@ -222,7 +255,12 @@ export function createHabitService(options: HabitServiceOptions = {}) {
 
       return {
         ...toHabitDto(updated),
-        streak: calculateSmartStreak(updated.scheduleDays, logs, refDate),
+        streak: calculateSmartStreak(
+          updated.scheduleDays,
+          logs,
+          refDate,
+          freezes.map((f) => f.freezeDate),
+        ),
       };
     },
 
@@ -256,10 +294,11 @@ export function createHabitService(options: HabitServiceOptions = {}) {
       }
 
       const activeHabits = await repo.listHabitsByUser(userId, false);
-      const allLogs = await repo.findLogsByHabitIds(
-        userId,
-        activeHabits.map((h) => h.id),
-      );
+      const activeHabitIds = activeHabits.map((h) => h.id);
+      const [allLogs, allFreezes] = await Promise.all([
+        repo.findLogsByHabitIds(userId, activeHabitIds),
+        repo.findStreakFreezesByHabitIds(userId, activeHabitIds),
+      ]);
 
       const logsByHabit = new Map<string, StoredHabitLog[]>();
       const logForDateByHabit = new Map<string, StoredHabitLog>();
@@ -273,19 +312,27 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         }
       }
 
+      const freezesByHabit = new Map<string, StoredStreakFreeze[]>();
+      for (const freeze of allFreezes) {
+        const list = freezesByHabit.get(freeze.habitId) ?? [];
+        list.push(freeze);
+        freezesByHabit.set(freeze.habitId, list);
+      }
+
       const weekday = getIsoWeekday(targetDate);
       const scheduledHabits: TodayHabitItemDto[] = [];
       const otherHabits: TodayHabitItemDto[] = [];
 
       for (const habit of activeHabits) {
         const habitLogsList = logsByHabit.get(habit.id) ?? [];
+        const habitFreezesList = freezesByHabit.get(habit.id) ?? [];
         const dayLog = logForDateByHabit.get(habit.id);
         const isScheduled = habit.scheduleDays.includes(weekday);
 
         const item: TodayHabitItemDto = {
           habit: {
             ...toHabitDto(habit),
-            streak: computeStreakForHabit(habit, habitLogsList, todayDate),
+            streak: computeStreakForHabit(habit, habitLogsList, todayDate, habitFreezesList),
           },
           isScheduled,
           log: dayLog
@@ -389,12 +436,154 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         note: input.note,
       });
 
-      const allLogs = await repo.findLogsByHabitId(userId, habit.id);
-      const streak = calculateSmartStreak(habit.scheduleDays, allLogs, todayDate);
+      const [allLogs, freezes] = await Promise.all([
+        repo.findLogsByHabitId(userId, habit.id),
+        repo.findStreakFreezesByHabitId(userId, habit.id),
+      ]);
+      const streak = calculateSmartStreak(
+        habit.scheduleDays,
+        allLogs,
+        todayDate,
+        freezes.map((f) => f.freezeDate),
+      );
 
       return {
         log: toHabitLogDto(savedLog),
         streak,
+      };
+    },
+
+    async activateStreakFreeze(
+      userId: string,
+      timezone: string,
+      habitId: string,
+      requestedDate?: string,
+    ): Promise<ActivateStreakFreezeResponseDto> {
+      assertValidHabitId(habitId);
+
+      const habit = await repo.findHabitByIdForUser(userId, habitId);
+      if (!habit) {
+        throw new AppError(404, 'HABIT_NOT_FOUND', 'Không tìm thấy thói quen');
+      }
+
+      if (habit.isArchived) {
+        throw new AppError(
+          400,
+          'HABIT_ARCHIVED',
+          'Thói quen đã được lưu trữ. Vui lòng khôi phục trước khi dùng Lá chắn bảo vệ chuỗi.',
+        );
+      }
+
+      const todayDate = getDateStringInTimezone(getNow(), timezone);
+      const monthKey = todayDate.slice(0, 7);
+
+      const [logs, existingFreezes, usedThisMonth] = await Promise.all([
+        repo.findLogsByHabitId(userId, habitId),
+        repo.findStreakFreezesByHabitId(userId, habitId),
+        repo.countStreakFreezesForUserInMonth(userId, monthKey),
+      ]);
+
+      if (usedThisMonth >= STREAK_FREEZE_MONTHLY_LIMIT) {
+        throw new AppError(
+          409,
+          'STREAK_FREEZE_QUOTA_EXCEEDED',
+          `Bạn đã sử dụng hết ${STREAK_FREEZE_MONTHLY_LIMIT} lượt Lá chắn bảo vệ chuỗi trong tháng này.`,
+        );
+      }
+
+      const existingFrozenSet = new Set(existingFreezes.map((f) => f.freezeDate));
+      let targetDate: string;
+
+      if (requestedDate !== undefined) {
+        if (!isValidDateString(requestedDate)) {
+          throw new AppError(
+            400,
+            'INVALID_DATE',
+            'Ngày bảo vệ chuỗi không hợp lệ (định dạng chuẩn YYYY-MM-DD)',
+          );
+        }
+        const minAllowedDate = addDaysToDateString(todayDate, -STREAK_FREEZE_MAX_LOOKBACK_DAYS);
+        if (requestedDate >= todayDate || requestedDate < minAllowedDate) {
+          throw new AppError(
+            400,
+            'INVALID_FREEZE_DATE',
+            `Chỉ có thể dùng Lá chắn cho ngày bị lỡ trong vòng ${STREAK_FREEZE_MAX_LOOKBACK_DAYS} ngày gần nhất.`,
+          );
+        }
+        if (!habit.scheduleDays.includes(getIsoWeekday(requestedDate))) {
+          throw new AppError(
+            400,
+            'NOT_SCHEDULED_DAY',
+            'Ngày này là ngày nghỉ theo lịch, không làm gãy chuỗi nên không cần dùng Lá chắn.',
+          );
+        }
+        if (existingFrozenSet.has(requestedDate)) {
+          throw new AppError(
+            409,
+            'ALREADY_FROZEN',
+            'Ngày này đã được bảo vệ bằng Lá chắn trước đó.',
+          );
+        }
+        const alreadyCompleted = logs.some((l) => l.logDate === requestedDate && l.completed);
+        if (alreadyCompleted) {
+          throw new AppError(
+            400,
+            'ALREADY_COMPLETED',
+            'Ngày này đã hoàn thành check-in nên không cần dùng Lá chắn.',
+          );
+        }
+        const hasEarlierCompleted = logs.some((l) => l.completed && l.logDate < requestedDate);
+        if (!hasEarlierCompleted) {
+          throw new AppError(
+            400,
+            'NO_PRIOR_STREAK',
+            'Không có chuỗi check-in trước ngày này để bảo vệ.',
+          );
+        }
+        targetDate = requestedDate;
+      } else {
+        const autoDate = findLatestFreezableMissedDate(
+          habit.scheduleDays,
+          logs,
+          todayDate,
+          existingFrozenSet,
+        );
+        if (!autoDate) {
+          throw new AppError(
+            400,
+            'NO_FREEZABLE_MISSED_DAY',
+            'Không có ngày bỏ lỡ gần đây nào cần bảo vệ chuỗi cho thói quen này.',
+          );
+        }
+        targetDate = autoDate;
+      }
+
+      const createdFreeze = await repo.createStreakFreeze({
+        habitId: habit.id,
+        userId,
+        freezeDate: targetDate,
+        monthKey,
+      });
+
+      const updatedFreezes = [createdFreeze, ...existingFreezes];
+      const streak = calculateSmartStreak(
+        habit.scheduleDays,
+        logs,
+        todayDate,
+        updatedFreezes.map((f) => f.freezeDate),
+      );
+      const streakFreeze = buildHabitStreakFreezeInfo({
+        habit,
+        logs,
+        freezes: updatedFreezes,
+        todayDate,
+        usedThisMonth: usedThisMonth + 1,
+      });
+
+      return {
+        freezeDate: targetDate,
+        streak,
+        streakFreeze,
       };
     },
   };

@@ -9,12 +9,16 @@ import {
   MessageSquareText,
   Pencil,
   RefreshCw,
+  Shield,
+  ShieldCheck,
   Trophy,
 } from 'lucide-react';
 import type { HabitWithStreakDto } from '@oruva/shared';
+import { useActivateStreakFreeze } from '@/api/habits';
+import { ApiError } from '@/api/http';
 import { useHabitStats } from '@/api/stats';
 import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
-import { Button, Card, Skeleton, Tooltip } from '@/components/ui';
+import { Button, Card, Skeleton, Tooltip, useToast } from '@/components/ui';
 import {
   formatScheduleLabel,
   formatViNumber,
@@ -31,7 +35,9 @@ export interface HabitDetailPageProps {
 export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const detailQuery = useHabitStats(id, 6);
+  const activateFreezeMutation = useActivateStreakFreeze();
   const data = detailQuery.data;
 
   const heatmapCells = useMemo<HeatmapCellItem[]>(() => {
@@ -39,7 +45,9 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
     const unitSuffix = data.habit.unit ? ` ${data.habit.unit}` : '';
     return data.heatmap.map((day) => {
       let detail: string;
-      if (data.habit.type === 'measurable') {
+      if (day.isFrozen && !day.completed) {
+        detail = 'Đã dùng Lá chắn bảo vệ chuỗi';
+      } else if (data.habit.type === 'measurable') {
         detail =
           day.value > 0
             ? `${formatViNumber(day.value)} / ${formatViNumber(day.targetSnapshot)}${unitSuffix} (${day.percentage}%)`
@@ -64,6 +72,26 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
       };
     });
   }, [data]);
+
+  const handleActivateFreeze = async () => {
+    if (!data || !data.streakFreeze.canFreeze || !data.streakFreeze.eligibleDate) return;
+    try {
+      const result = await activateFreezeMutation.mutateAsync({
+        habitId: data.habit.id,
+        date: data.streakFreeze.eligibleDate,
+      });
+      showToast({
+        tone: 'success',
+        message: `Đã dùng Lá chắn bảo vệ ngày ${formatViShortDate(result.freezeDate)}! Chuỗi hiện tại: ${result.streak.current} ngày.`,
+      });
+    } catch (error) {
+      const msg =
+        error instanceof ApiError
+          ? error.message
+          : 'Không thể kích hoạt Lá chắn bảo vệ chuỗi. Vui lòng thử lại.';
+      showToast({ tone: 'error', message: msg });
+    }
+  };
 
   const handleEdit = () => {
     if (!data) return;
@@ -277,6 +305,106 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
               <p className="text-xs text-text-muted">Tích lũy từ lúc bắt đầu theo dõi</p>
             </Card>
           </div>
+
+          {/* Streak Freeze Card */}
+          <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3.5">
+              <span
+                className={
+                  data.streakFreeze.canFreeze
+                    ? 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                    : 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-text-secondary'
+                }
+              >
+                {data.streakFreeze.frozenDates.length > 0 ? (
+                  <ShieldCheck className="h-5 w-5" strokeWidth={1.85} aria-hidden="true" />
+                ) : (
+                  <Shield className="h-5 w-5" strokeWidth={1.85} aria-hidden="true" />
+                )}
+              </span>
+
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-text-primary">
+                    Lá chắn bảo vệ chuỗi (Streak Freeze)
+                  </h2>
+                  <span
+                    className={
+                      data.streakFreeze.quota.remaining > 0
+                        ? 'font-stat rounded-full bg-sky-500/12 px-2.5 py-0.5 text-xs font-semibold text-sky-600 dark:text-sky-400'
+                        : 'font-stat rounded-full bg-danger-soft px-2.5 py-0.5 text-xs font-semibold text-danger'
+                    }
+                  >
+                    Còn {data.streakFreeze.quota.remaining}/{data.streakFreeze.quota.monthlyLimit}{' '}
+                    lượt tháng này
+                  </span>
+                </div>
+
+                {data.streakFreeze.canFreeze && data.streakFreeze.eligibleDate ? (
+                  <p className="text-xs text-text-secondary">
+                    Phát hiện ngày bỏ lỡ gần nhất:{' '}
+                    <strong className="font-semibold text-text-primary">
+                      {formatViShortDate(data.streakFreeze.eligibleDate)}
+                    </strong>
+                    . Dùng 1 lượt Lá chắn để nối lại chuỗi
+                    {data.streakFreeze.projectedStreak !== null && (
+                      <>
+                        {' '}
+                        lên{' '}
+                        <strong className="font-stat font-semibold text-accent">
+                          {data.streakFreeze.projectedStreak} ngày
+                        </strong>
+                      </>
+                    )}
+                    .
+                  </p>
+                ) : data.streakFreeze.blockedReason === 'QUOTA_EXCEEDED' ? (
+                  <p className="text-xs text-danger">
+                    Bạn đã dùng hết {data.streakFreeze.quota.monthlyLimit}/
+                    {data.streakFreeze.quota.monthlyLimit} lượt Lá chắn trong tháng này. Lượt mới
+                    sẽ được cấp lại vào đầu tháng sau.
+                  </p>
+                ) : data.streakFreeze.blockedReason === 'HABIT_ARCHIVED' ? (
+                  <p className="text-xs text-text-muted">
+                    Khôi phục thói quen này nếu bạn muốn sử dụng Lá chắn bảo vệ chuỗi.
+                  </p>
+                ) : (
+                  <p className="text-xs text-text-secondary">
+                    Chuỗi của bạn đang an toàn — không có ngày bỏ lỡ gần đây nào cần bảo vệ.
+                  </p>
+                )}
+
+                {data.streakFreeze.frozenDates.length > 0 && (
+                  <p className="text-[11px] text-text-muted">
+                    Đã bảo vệ {data.streakFreeze.frozenDates.length} ngày:{' '}
+                    {data.streakFreeze.frozenDates
+                      .slice(0, 3)
+                      .map((d) => formatViShortDate(d))
+                      .join(', ')}
+                    {data.streakFreeze.frozenDates.length > 3 ? '…' : ''}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <Button
+              variant={data.streakFreeze.canFreeze ? 'primary' : 'secondary'}
+              size="sm"
+              loading={activateFreezeMutation.isPending}
+              disabled={!data.streakFreeze.canFreeze}
+              onClick={() => void handleActivateFreeze()}
+              className="shrink-0 self-start sm:self-center"
+            >
+              <Shield className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+              <span>
+                {data.streakFreeze.canFreeze && data.streakFreeze.eligibleDate
+                  ? `Dùng Lá chắn (${formatViShortDate(data.streakFreeze.eligibleDate)})`
+                  : data.streakFreeze.blockedReason === 'QUOTA_EXCEEDED'
+                    ? 'Đã hết lượt tháng này'
+                    : 'Không cần bảo vệ'}
+              </span>
+            </Button>
+          </Card>
 
           {/* Individual 6-month Heatmap */}
           <Card className="space-y-4">

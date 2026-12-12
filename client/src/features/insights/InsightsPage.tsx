@@ -16,6 +16,7 @@ import {
 import type { StatsRange } from '@oruva/shared';
 import { useStatsOverview } from '@/api/stats';
 import { DataPortabilityControls } from '@/components/data/DataPortabilityControls';
+import { MilestonesSection } from '@/components/gamification/MilestonesSection';
 import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
 import { Button, Card, Skeleton, Tooltip } from '@/components/ui';
 import { AnimatedNumber, EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motion';
@@ -487,6 +488,9 @@ export function InsightsPage() {
               </div>
             </Card>
           </div>
+
+          {/* Gamification: Huy hiệu & Cột mốc */}
+          <MilestonesSection layout="wide" />
         </>
       )}
     </div>

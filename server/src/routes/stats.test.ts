@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type {
+  ActivateStreakFreezeResponseDto,
   HabitStatsResponseDto,
   HabitWithStreakDto,
+  MilestonesResponseDto,
   StatsExportJsonDto,
   StatsImportResponseDto,
   StatsOverviewResponseDto,
@@ -17,6 +19,7 @@ import type {
   HabitRepository,
   StoredHabit,
   StoredHabitLog,
+  StoredStreakFreeze,
 } from '../repositories/habitRepository.js';
 import { createAuthService } from '../services/authService.js';
 import { createHabitService } from '../services/habitService.js';
@@ -130,6 +133,7 @@ function createInMemoryAuthRepository(): AuthRepository {
 function createInMemoryHabitRepository(): HabitRepository {
   const habitsMap = new Map<string, StoredHabit>();
   const logsMap = new Map<string, StoredHabitLog>();
+  const freezesMap = new Map<string, StoredStreakFreeze>();
 
   return {
     async listHabitsByUser(userId, archived) {
@@ -250,6 +254,34 @@ function createInMemoryHabitRepository(): HabitRepository {
       };
       logsMap.set(key, log);
       return log;
+    },
+    async findStreakFreezesByHabitIds(userId, habitIds) {
+      const set = new Set(habitIds);
+      return Array.from(freezesMap.values())
+        .filter((f) => f.userId === userId && set.has(f.habitId))
+        .sort((a, b) => b.freezeDate.localeCompare(a.freezeDate));
+    },
+    async findStreakFreezesByHabitId(userId, habitId) {
+      return Array.from(freezesMap.values())
+        .filter((f) => f.userId === userId && f.habitId === habitId)
+        .sort((a, b) => b.freezeDate.localeCompare(a.freezeDate));
+    },
+    async countStreakFreezesForUserInMonth(userId, monthKey) {
+      return Array.from(freezesMap.values()).filter(
+        (f) => f.userId === userId && f.monthKey === monthKey,
+      ).length;
+    },
+    async createStreakFreeze(input) {
+      const freeze: StoredStreakFreeze = {
+        id: crypto.randomUUID(),
+        habitId: input.habitId,
+        userId: input.userId,
+        freezeDate: input.freezeDate,
+        monthKey: input.monthKey,
+        createdAt: new Date(),
+      };
+      freezesMap.set(`${input.habitId}:${input.freezeDate}`, freeze);
+      return freeze;
     },
   };
 }
@@ -758,5 +790,182 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
       body: JSON.stringify(backup),
     });
     expect(unauthImportRes.status).toBe(401);
+  });
+
+  it('Đợt 6: Streak Freeze khôi phục chuỗi khi bỏ lỡ, trừ quota tháng và chặn khi hết 2/2 lượt', async () => {
+    const { app, registerUser } = createTestContext('2026-12-12T10:00:00+07:00');
+    const cookie = await registerUser('freeze@oruva.app', 'Freeze User');
+    const cookieOther = await registerUser('freeze-other@oruva.app', 'Other User');
+
+    // Tạo 1 thói quen hằng ngày
+    const createRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Đọc sách 20 phút',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    const habit = ((await createRes.json()) as { habit: HabitWithStreakDto }).habit;
+
+    // Check-in 06, 07, 08, 09, 10 — bỏ lỡ 11/12 — check-in lại 12/12
+    for (const date of ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-12']) {
+      await app.request(`/api/v1/habits/${habit.id}/logs/${date}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ value: 1 }),
+      });
+    }
+
+    // Kiểm tra stats trước khi dùng Streak Freeze
+    const beforeRes = await app.request(`/api/v1/stats/habits/${habit.id}`, {
+      headers: { Cookie: cookie },
+    });
+    expect(beforeRes.status).toBe(200);
+    const before = (await beforeRes.json()) as HabitStatsResponseDto;
+    expect(before.streak).toEqual({ current: 1, longest: 5 });
+    expect(before.streakFreeze.canFreeze).toBe(true);
+    expect(before.streakFreeze.eligibleDate).toBe('2026-12-11');
+    expect(before.streakFreeze.projectedStreak).toBe(6);
+    expect(before.streakFreeze.quota).toEqual({
+      monthKey: '2026-12',
+      monthlyLimit: 2,
+      usedThisMonth: 0,
+      remaining: 2,
+    });
+
+    // User khác không thể dùng Streak Freeze cho thói quen của user này
+    const forbiddenRes = await app.request(`/api/v1/habits/${habit.id}/streak-freeze`, {
+      method: 'POST',
+      headers: { Cookie: cookieOther },
+    });
+    expect(forbiddenRes.status).toBe(404);
+
+    // Kích hoạt Streak Freeze lần 1 (tự chọn ngày bỏ lỡ gần nhất = 2026-12-11)
+    const freeze1Res = await app.request(`/api/v1/habits/${habit.id}/streak-freeze`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+    });
+    expect(freeze1Res.status).toBe(201);
+    const freeze1 = (await freeze1Res.json()) as ActivateStreakFreezeResponseDto;
+    expect(freeze1.freezeDate).toBe('2026-12-11');
+    expect(freeze1.streak).toEqual({ current: 6, longest: 6 });
+    expect(freeze1.streakFreeze.quota.usedThisMonth).toBe(1);
+    expect(freeze1.streakFreeze.quota.remaining).toBe(1);
+    expect(freeze1.streakFreeze.canFreeze).toBe(false);
+    expect(freeze1.streakFreeze.blockedReason).toBe('NO_MISSED_DAY');
+
+    // Heatmap đánh dấu đúng ngày 2026-12-11 là isFrozen = true
+    const afterRes = await app.request(`/api/v1/stats/habits/${habit.id}`, {
+      headers: { Cookie: cookie },
+    });
+    const after = (await afterRes.json()) as HabitStatsResponseDto;
+    const frozenCell = after.heatmap.find((d) => d.date === '2026-12-11');
+    expect(frozenCell?.isFrozen).toBe(true);
+
+    // Tạo thêm 2 thói quen nữa có ngày bỏ lỡ để test cạn quota 2/2 trong tháng
+    const create2 = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Thiền sáng',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    const habit2 = ((await create2.json()) as { habit: HabitWithStreakDto }).habit;
+    await app.request(`/api/v1/habits/${habit2.id}/logs/2026-12-10`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ value: 1 }),
+    });
+
+    // Dùng lượt Freeze thứ 2 -> thành công, còn 0 lượt
+    const freeze2Res = await app.request(`/api/v1/habits/${habit2.id}/streak-freeze`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+    });
+    expect(freeze2Res.status).toBe(201);
+    const freeze2 = (await freeze2Res.json()) as ActivateStreakFreezeResponseDto;
+    expect(freeze2.streakFreeze.quota.usedThisMonth).toBe(2);
+    expect(freeze2.streakFreeze.quota.remaining).toBe(0);
+
+    // Thử dùng lượt Freeze thứ 3 trên thói quen thứ 3 -> bị chặn 409 STREAK_FREEZE_QUOTA_EXCEEDED
+    const create3 = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Chạy bộ',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    const habit3 = ((await create3.json()) as { habit: HabitWithStreakDto }).habit;
+    await app.request(`/api/v1/habits/${habit3.id}/logs/2026-12-10`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ value: 1 }),
+    });
+
+    const stats3Res = await app.request(`/api/v1/stats/habits/${habit3.id}`, {
+      headers: { Cookie: cookie },
+    });
+    const stats3 = (await stats3Res.json()) as HabitStatsResponseDto;
+    expect(stats3.streakFreeze.canFreeze).toBe(false);
+    expect(stats3.streakFreeze.blockedReason).toBe('QUOTA_EXCEEDED');
+
+    const freeze3Res = await app.request(`/api/v1/habits/${habit3.id}/streak-freeze`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+    });
+    expect(freeze3Res.status).toBe(409);
+  });
+
+  it('Đợt 6: GET /api/v1/stats/milestones tính đúng huy hiệu mở khóa và quota Streak Freeze', async () => {
+    const { app, registerUser } = createTestContext('2026-12-12T10:00:00+07:00');
+    const cookie = await registerUser('milestones@oruva.app', 'Milestone User');
+
+    const createRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Tập thể dục',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    const habit = ((await createRes.json()) as { habit: HabitWithStreakDto }).habit;
+
+    // Hoàn thành 10 ngày liên tiếp (03/12 -> 12/12): mở khóa streak_7, checkins_10, perfect_1, perfect_7
+    for (let day = 3; day <= 12; day += 1) {
+      const dateStr = `2026-12-${String(day).padStart(2, '0')}`;
+      await app.request(`/api/v1/habits/${habit.id}/logs/${dateStr}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ value: 1 }),
+      });
+    }
+
+    const res = await app.request('/api/v1/stats/milestones', {
+      headers: { Cookie: cookie },
+    });
+    expect(res.status).toBe(200);
+    const payload = (await res.json()) as MilestonesResponseDto;
+
+    expect(payload.milestones.metrics).toEqual({
+      longestStreak: 10,
+      totalCompletedCheckins: 10,
+      totalPerfectDays: 10,
+    });
+    const unlockedIds = payload.milestones.items.filter((i) => i.unlocked).map((i) => i.id);
+    expect(unlockedIds).toEqual(['streak_7', 'checkins_10', 'perfect_1', 'perfect_7']);
+    expect(payload.milestones.unlockedCount).toBe(4);
+    expect(payload.streakFreeze).toEqual({
+      monthKey: '2026-12',
+      monthlyLimit: 2,
+      usedThisMonth: 0,
+      remaining: 2,
+    });
   });
 });

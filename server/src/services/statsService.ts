@@ -2,6 +2,7 @@ import {
   addDaysToDateString,
   calculateSmartStreak,
   computeHeatmapLevel,
+  evaluateMilestones,
   getDateStringInTimezone,
   getIsoWeekday,
   getWeekDateStrings,
@@ -13,6 +14,7 @@ import {
   type HabitNoteItemDto,
   type HabitStatsResponseDto,
   type HeatmapDayDto,
+  type MilestonesResponseDto,
   type StatsDailySeriesItemDto,
   type StatsExportFormat,
   type StatsExportJsonDto,
@@ -32,6 +34,7 @@ import {
   type StoredHabit,
   type StoredHabitLog,
 } from '../repositories/habitRepository.js';
+import { buildHabitStreakFreezeInfo, buildStreakFreezeQuota } from './streakFreezeHelper.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WEEKDAY_SHORT_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
@@ -160,10 +163,11 @@ export function createStatsService(options: StatsServiceOptions = {}) {
     ): Promise<StatsOverviewResponseDto> {
       const todayDate = getDateStringInTimezone(getNow(), timezone);
       const activeHabits = await repo.listHabitsByUser(userId, false);
-      const logs = await repo.findLogsByHabitIds(
-        userId,
-        activeHabits.map((h) => h.id),
-      );
+      const activeHabitIds = activeHabits.map((h) => h.id);
+      const [logs, freezes] = await Promise.all([
+        repo.findLogsByHabitIds(userId, activeHabitIds),
+        repo.findStreakFreezesByHabitIds(userId, activeHabitIds),
+      ]);
 
       const logsByHabit = new Map<string, StoredHabitLog[]>();
       const logByHabitDate = new Map<string, StoredHabitLog>();
@@ -175,13 +179,24 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         logByHabitDate.set(`${log.habitId}:${log.logDate}`, log);
       }
 
+      const freezesByHabit = new Map<string, string[]>();
+      for (const freeze of freezes) {
+        const list = freezesByHabit.get(freeze.habitId) ?? [];
+        list.push(freeze.freezeDate);
+        freezesByHabit.set(freeze.habitId, list);
+      }
+
       const scheduleSets = new Map<string, Set<number>>();
       const streakByHabit = new Map<string, { current: number; longest: number }>();
 
       for (const habit of activeHabits) {
         scheduleSets.set(habit.id, new Set(habit.scheduleDays));
         const habitLogs = logsByHabit.get(habit.id) ?? [];
-        streakByHabit.set(habit.id, calculateSmartStreak(habit.scheduleDays, habitLogs, todayDate));
+        const frozenDates = freezesByHabit.get(habit.id) ?? [];
+        streakByHabit.set(
+          habit.id,
+          calculateSmartStreak(habit.scheduleDays, habitLogs, todayDate, frozenDates),
+        );
       }
 
       const computeDayStats = (dateStr: string) => {
@@ -480,7 +495,13 @@ export function createStatsService(options: StatsServiceOptions = {}) {
       }
 
       const todayDate = getDateStringInTimezone(getNow(), timezone);
-      const logs = await repo.findLogsByHabitId(userId, habitId);
+      const monthKey = todayDate.slice(0, 7);
+      const [logs, freezes, usedThisMonth] = await Promise.all([
+        repo.findLogsByHabitId(userId, habitId),
+        repo.findStreakFreezesByHabitId(userId, habitId),
+        repo.countStreakFreezesForUserInMonth(userId, monthKey),
+      ]);
+      const frozenDateSet = new Set(freezes.map((f) => f.freezeDate));
       const logByDate = new Map<string, StoredHabitLog>();
       let totalCompletedDays = 0;
 
@@ -496,7 +517,14 @@ export function createStatsService(options: StatsServiceOptions = {}) {
           ? getDateStringInTimezone(habit.archivedAt, timezone)
           : todayDate;
 
-      const streak = calculateSmartStreak(habit.scheduleDays, logs, refDate);
+      const streak = calculateSmartStreak(habit.scheduleDays, logs, refDate, frozenDateSet);
+      const streakFreeze = buildHabitStreakFreezeInfo({
+        habit,
+        logs,
+        freezes,
+        todayDate,
+        usedThisMonth,
+      });
 
       // 30-day completion rate
       const scheduleSet = new Set(habit.scheduleDays);
@@ -538,6 +566,7 @@ export function createStatsService(options: StatsServiceOptions = {}) {
           date: dateStr,
           completed,
           isScheduled,
+          isFrozen: frozenDateSet.has(dateStr),
           value,
           targetSnapshot,
           percentage,
@@ -563,12 +592,108 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         habit: toHabitDto(habit),
         todayDate,
         streak,
+        streakFreeze,
         completionRate30d,
         completedDays30d,
         scheduledDays30d,
         totalCompletedDays,
         heatmap,
         recentNotes,
+      };
+    },
+
+    async getMilestones(userId: string, timezone: string): Promise<MilestonesResponseDto> {
+      const todayDate = getDateStringInTimezone(getNow(), timezone);
+      const monthKey = todayDate.slice(0, 7);
+
+      const [activeHabits, archivedHabits, usedThisMonth] = await Promise.all([
+        repo.listHabitsByUser(userId, false),
+        repo.listHabitsByUser(userId, true),
+        repo.countStreakFreezesForUserInMonth(userId, monthKey),
+      ]);
+
+      const allHabits = [...activeHabits, ...archivedHabits];
+      const allHabitIds = allHabits.map((h) => h.id);
+
+      const [allLogs, allFreezes] = await Promise.all([
+        repo.findLogsByHabitIds(userId, allHabitIds),
+        repo.findStreakFreezesByHabitIds(userId, allHabitIds),
+      ]);
+
+      const logsByHabit = new Map<string, StoredHabitLog[]>();
+      const freezesByHabit = new Map<string, string[]>();
+      const completedByDateHabit = new Set<string>();
+      const candidateDates = new Set<string>();
+      let totalCompletedCheckins = 0;
+
+      for (const log of allLogs) {
+        const list = logsByHabit.get(log.habitId) ?? [];
+        list.push(log);
+        logsByHabit.set(log.habitId, list);
+        if (log.completed && log.logDate <= todayDate) {
+          totalCompletedCheckins += 1;
+          completedByDateHabit.add(`${log.habitId}:${log.logDate}`);
+          candidateDates.add(log.logDate);
+        }
+      }
+
+      for (const freeze of allFreezes) {
+        const list = freezesByHabit.get(freeze.habitId) ?? [];
+        list.push(freeze.freezeDate);
+        freezesByHabit.set(freeze.habitId, list);
+      }
+
+      let longestStreak = 0;
+      for (const habit of allHabits) {
+        const habitLogs = logsByHabit.get(habit.id) ?? [];
+        const frozenDates = freezesByHabit.get(habit.id) ?? [];
+        const refDate =
+          habit.isArchived && habit.archivedAt
+            ? getDateStringInTimezone(habit.archivedAt, timezone)
+            : todayDate;
+        const streak = calculateSmartStreak(habit.scheduleDays, habitLogs, refDate, frozenDates);
+        if (streak.longest > longestStreak) {
+          longestStreak = streak.longest;
+        }
+      }
+
+      // Compute total perfect days (100% of scheduled active habits completed on that date)
+      let totalPerfectDays = 0;
+      if (activeHabits.length > 0 && candidateDates.size > 0) {
+        const activeSchedules = activeHabits.map((h) => ({
+          id: h.id,
+          scheduleSet: new Set(h.scheduleDays),
+        }));
+
+        for (const dateStr of candidateDates) {
+          const weekday = getIsoWeekday(dateStr);
+          let scheduledCount = 0;
+          let completedScheduled = 0;
+
+          for (const habit of activeSchedules) {
+            if (habit.scheduleSet.has(weekday)) {
+              scheduledCount += 1;
+              if (completedByDateHabit.has(`${habit.id}:${dateStr}`)) {
+                completedScheduled += 1;
+              }
+            }
+          }
+
+          if (scheduledCount > 0 && completedScheduled >= scheduledCount) {
+            totalPerfectDays += 1;
+          }
+        }
+      }
+
+      const milestones = evaluateMilestones({
+        longestStreak,
+        totalCompletedCheckins,
+        totalPerfectDays,
+      });
+
+      return {
+        milestones,
+        streakFreeze: buildStreakFreezeQuota(todayDate, usedThisMonth),
       };
     },
 

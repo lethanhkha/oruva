@@ -34,6 +34,12 @@ export function createStatsRoutes(deps: StatsRouteDeps) {
     return c.json(result, 200);
   });
 
+  router.get('/milestones', async (c) => {
+    const user = c.get('user');
+    const result = await deps.statsService.getMilestones(user.id, user.timezone);
+    return c.json(result, 200);
+  });
+
   router.get('/habits/:id', async (c) => {
     const user = c.get('user');
     const habitId = c.req.param('id');

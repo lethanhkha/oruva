@@ -27,6 +27,7 @@ import {
   useUpdateProfile,
 } from '@/api/auth';
 import { ApiError } from '@/api/http';
+import { MilestonesSection } from '@/components/gamification/MilestonesSection';
 import {
   AVATAR_COLOR_STYLES,
   Button,
@@ -358,6 +359,8 @@ export function ProfilePage() {
               </div>
             </form>
           </Card>
+
+          <MilestonesSection layout="profile" />
         </div>
 
         {/* Cột phải (5/12): Bảo mật & Phiên đăng nhập */}

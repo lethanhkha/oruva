@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  ActivateStreakFreezeResponseDto,
   CreateHabitInput,
   HabitWithStreakDto,
   TodayHabitItemDto,
@@ -308,6 +309,32 @@ export function useReorderHabits() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY });
+    },
+  });
+}
+
+export function useActivateStreakFreeze() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    ActivateStreakFreezeResponseDto,
+    ApiError,
+    { habitId: string; date?: string }
+  >({
+    mutationFn: ({ habitId, date }) =>
+      apiFetch<ActivateStreakFreezeResponseDto>(
+        `/api/v1/habits/${encodeURIComponent(habitId)}/streak-freeze`,
+        {
+          method: 'POST',
+          body: JSON.stringify(date ? { date } : {}),
+        },
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY }),
+      ]);
     },
   });
 }

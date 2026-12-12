@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  activateStreakFreezeSchema,
   archiveHabitSchema,
   createHabitSchema,
   reorderHabitsSchema,
@@ -107,6 +108,32 @@ export function createHabitRoutes(deps: HabitRouteDeps) {
       parsed,
     );
     return c.json(result, 200);
+  });
+
+  router.post('/:id/streak-freeze', async (c) => {
+    const user = c.get('user');
+    const habitId = c.req.param('id');
+
+    const rawText = await c.req.text();
+    let parsedDate: string | undefined;
+    if (rawText.trim().length > 0) {
+      let body: unknown;
+      try {
+        body = JSON.parse(rawText);
+      } catch {
+        throw new AppError(400, 'INVALID_JSON', 'Dữ liệu gửi lên không đúng định dạng JSON');
+      }
+      const parsed = activateStreakFreezeSchema.parse(body);
+      parsedDate = parsed.date;
+    }
+
+    const result = await habitService.activateStreakFreeze(
+      user.id,
+      user.timezone,
+      habitId,
+      parsedDate,
+    );
+    return c.json(result, 201);
   });
 
   return router;

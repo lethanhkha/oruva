@@ -15,6 +15,7 @@ import type {
   HabitRepository,
   StoredHabit,
   StoredHabitLog,
+  StoredStreakFreeze,
 } from '../repositories/habitRepository.js';
 import { createAuthService } from '../services/authService.js';
 import { createHabitService } from '../services/habitService.js';
@@ -126,7 +127,8 @@ function createInMemoryAuthRepository(): AuthRepository {
 
 function createInMemoryHabitRepository(): HabitRepository {
   const habitsMap = new Map<string, StoredHabit>();
-  const logsMap = new Map<string, StoredHabitLog>(); // key: `${habitId}:${logDate}`
+  const logsMap = new Map<string, StoredHabitLog>();
+  const freezesMap = new Map<string, StoredStreakFreeze>(); // key: `${habitId}:${logDate}`
 
   return {
     async listHabitsByUser(userId, archived) {
@@ -247,6 +249,34 @@ function createInMemoryHabitRepository(): HabitRepository {
       };
       logsMap.set(key, row);
       return row;
+    },
+    async findStreakFreezesByHabitIds(userId, habitIds) {
+      const idSet = new Set(habitIds);
+      return Array.from(freezesMap.values())
+        .filter((f) => f.userId === userId && idSet.has(f.habitId))
+        .sort((a, b) => b.freezeDate.localeCompare(a.freezeDate));
+    },
+    async findStreakFreezesByHabitId(userId, habitId) {
+      return Array.from(freezesMap.values())
+        .filter((f) => f.userId === userId && f.habitId === habitId)
+        .sort((a, b) => b.freezeDate.localeCompare(a.freezeDate));
+    },
+    async countStreakFreezesForUserInMonth(userId, monthKey) {
+      return Array.from(freezesMap.values()).filter(
+        (f) => f.userId === userId && f.monthKey === monthKey,
+      ).length;
+    },
+    async createStreakFreeze(input) {
+      const freeze: StoredStreakFreeze = {
+        id: crypto.randomUUID(),
+        habitId: input.habitId,
+        userId: input.userId,
+        freezeDate: input.freezeDate,
+        monthKey: input.monthKey,
+        createdAt: new Date(),
+      };
+      freezesMap.set(`${input.habitId}:${input.freezeDate}`, freeze);
+      return freeze;
     },
   };
 }

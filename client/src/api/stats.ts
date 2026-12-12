@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ApiErrorResponse,
   HabitStatsResponseDto,
+  MilestonesResponseDto,
   StatsExportFormat,
   StatsImportPayload,
   StatsImportResponseDto,
@@ -18,6 +19,17 @@ export function statsOverviewQueryKey(range: StatsRange, months: number, offset 
 
 export function habitStatsQueryKey(habitId: string, months: number) {
   return [...STATS_QUERY_KEY, 'habit', habitId, { months }] as const;
+}
+
+export function milestonesQueryKey() {
+  return [...STATS_QUERY_KEY, 'milestones'] as const;
+}
+
+export function useMilestones() {
+  return useQuery({
+    queryKey: milestonesQueryKey(),
+    queryFn: () => apiFetch<MilestonesResponseDto>('/api/v1/stats/milestones'),
+  });
 }
 
 export function useStatsOverview(range: StatsRange, months = 6, offset = 0) {
