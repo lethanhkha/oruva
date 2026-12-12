@@ -48,6 +48,9 @@ export type CreateHabitRecordInput = {
   timeOfDay: HabitTimeOfDay;
   colorToken: HabitColorToken;
   iconName: HabitIconName;
+  sortOrder?: number;
+  isArchived?: boolean;
+  archivedAt?: Date | null;
 };
 
 export type UpdateHabitRecordInput = {
@@ -176,6 +179,9 @@ export function createDrizzleHabitRepository(): HabitRepository {
           timeOfDay: input.timeOfDay,
           colorToken: input.colorToken,
           iconName: input.iconName,
+          sortOrder: input.sortOrder ?? 0,
+          isArchived: input.isArchived ?? false,
+          archivedAt: input.archivedAt ?? null,
         })
         .returning();
 

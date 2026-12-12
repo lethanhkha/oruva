@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { StatsRange } from '@oruva/shared';
 import { useStatsOverview } from '@/api/stats';
+import { DataPortabilityControls } from '@/components/data/DataPortabilityControls';
 import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
 import { Button, Card, Skeleton, Tooltip } from '@/components/ui';
 import { AnimatedNumber, EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motion';
@@ -159,6 +160,9 @@ export function InsightsPage() {
           </div>
         </div>
       </div>
+
+      {/* Xuất & Khôi phục dữ liệu (luôn hiển thị kể cả khi tài khoản mới chưa có check-in) */}
+      <DataPortabilityControls variant="bar" />
 
       {/* 1. Loading State */}
       {statsQuery.isPending && !data && (

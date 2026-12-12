@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type {
   HabitStatsResponseDto,
   HabitWithStreakDto,
+  StatsExportJsonDto,
+  StatsImportResponseDto,
   StatsOverviewResponseDto,
 } from '@oruva/shared';
 import { createApp } from '../app.js';
@@ -155,9 +157,9 @@ function createInMemoryHabitRepository(): HabitRepository {
         timeOfDay: input.timeOfDay,
         colorToken: input.colorToken,
         iconName: input.iconName,
-        sortOrder: 0,
-        isArchived: false,
-        archivedAt: null,
+        sortOrder: input.sortOrder ?? 0,
+        isArchived: input.isArchived ?? false,
+        archivedAt: input.archivedAt ?? null,
         createdAt: now,
         updatedAt: now,
       };
@@ -533,5 +535,228 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
       headers: { Cookie: cookie },
     });
     expect(futureRes.status).toBe(400);
+  });
+
+  it('Xuất JSON & CSV UTF-8 BOM chuẩn Excel, bao gồm cả thói quen lưu trữ', async () => {
+    const { app, registerUser } = createTestContext('2026-12-11T10:00:00+07:00');
+    const cookie = await registerUser('export@oruva.vn', 'Người Xuất');
+
+    const h1Res = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Đọc sách, viết "nhật ký"',
+        type: 'measurable',
+        targetValue: 20,
+        unit: 'trang',
+        stepValue: 5,
+        timeOfDay: 'evening',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    expect(h1Res.status).toBe(201);
+    const h1 = ((await h1Res.json()) as { habit: HabitWithStreakDto }).habit;
+
+    const h2Res = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Thiền buổi sáng',
+        type: 'boolean',
+        timeOfDay: 'morning',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    expect(h2Res.status).toBe(201);
+    const h2 = ((await h2Res.json()) as { habit: HabitWithStreakDto }).habit;
+
+    await app.request(`/api/v1/habits/${h1.id}/logs/2026-12-10`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ value: 20, note: 'Chương 1, "rất hay"' }),
+    });
+    await app.request(`/api/v1/habits/${h2.id}/logs/2026-12-11`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ value: 1 }),
+    });
+
+    // Archive h2 để kiểm tra export vẫn giữ đủ
+    const archiveRes = await app.request(`/api/v1/habits/${h2.id}/archive`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ archived: true }),
+    });
+    expect(archiveRes.status).toBe(200);
+
+    // Export JSON
+    const jsonRes = await app.request('/api/v1/stats/export?format=json', {
+      headers: { Cookie: cookie },
+    });
+    expect(jsonRes.status).toBe(200);
+    expect(jsonRes.headers.get('content-disposition')).toContain('oruva-export-2026-12-11.json');
+    const jsonPayload = (await jsonRes.json()) as StatsExportJsonDto;
+
+    expect(jsonPayload.meta.app).toBe('Oruva');
+    expect(jsonPayload.meta.version).toBe(1);
+    expect(jsonPayload.meta.totalHabits).toBe(2);
+    expect(jsonPayload.meta.totalLogs).toBe(2);
+    expect(jsonPayload.habits).toHaveLength(2);
+    expect(jsonPayload.habits.some((h) => h.id === h2.id && h.isArchived)).toBe(true);
+    expect(jsonPayload.logs[0]?.logDate).toBe('2026-12-11');
+
+    // Export CSV
+    const csvRes = await app.request('/api/v1/stats/export?format=csv', {
+      headers: { Cookie: cookie },
+    });
+    expect(csvRes.status).toBe(200);
+    expect(csvRes.headers.get('content-type')).toContain('text/csv; charset=utf-8');
+    expect(csvRes.headers.get('content-disposition')).toContain('oruva-export-2026-12-11.csv');
+
+    const csvBuffer = new Uint8Array(await csvRes.arrayBuffer());
+    expect(Array.from(csvBuffer.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    const csvText = new TextDecoder('utf-8', { ignoreBOM: true }).decode(csvBuffer);
+    expect(csvText.startsWith('\uFEFF')).toBe(true);
+    expect(csvText).toContain('Ngày,Tên thói quen,Loại,Buổi,Giá trị,Mục tiêu,Đơn vị,Hoàn thành,Ghi chú,Trạng thái thói quen');
+    // Kiểm tra escape RFC 4180 cho dấu phẩy và ngoặc kép
+    expect(csvText).toContain('"Đọc sách, viết ""nhật ký"""');
+    expect(csvText).toContain('"Chương 1, ""rất hay"""');
+    expect(csvText).toContain('Đã lưu trữ');
+
+    // Format không hợp lệ -> 400
+    const badFormatRes = await app.request('/api/v1/stats/export?format=xml', {
+      headers: { Cookie: cookie },
+    });
+    expect(badFormatRes.status).toBe(400);
+  });
+
+  it('Khôi phục dữ liệu từ JSON sang tài khoản khác, gộp idempotent khi nhập lại và kiểm tra lỗi đầu vào', async () => {
+    const { app, registerUser } = createTestContext('2026-12-11T10:00:00+07:00');
+    const cookieA = await registerUser('source@oruva.vn', 'Tài Khoản Nguồn');
+    const cookieB = await registerUser('target@oruva.vn', 'Tài Khoản Đích');
+
+    const h1Res = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+      body: JSON.stringify({
+        name: 'Chạy bộ',
+        type: 'measurable',
+        targetValue: 5,
+        unit: 'km',
+        stepValue: 1,
+        timeOfDay: 'morning',
+        scheduleDays: [1, 3, 5],
+      }),
+    });
+    const h1 = ((await h1Res.json()) as { habit: HabitWithStreakDto }).habit;
+
+    const h2Res = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+      body: JSON.stringify({
+        name: 'Không đường',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    const h2 = ((await h2Res.json()) as { habit: HabitWithStreakDto }).habit;
+
+    await app.request(`/api/v1/habits/${h1.id}/logs/2026-12-09`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+      body: JSON.stringify({ value: 5, note: 'Chạy công viên' }),
+    });
+    await app.request(`/api/v1/habits/${h2.id}/logs/2026-12-10`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+      body: JSON.stringify({ value: 1 }),
+    });
+    const archiveRes = await app.request(`/api/v1/habits/${h2.id}/archive`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+      body: JSON.stringify({ archived: true }),
+    });
+    expect(archiveRes.status).toBe(200);
+
+    // Xuất từ A
+    const exportRes = await app.request('/api/v1/stats/export?format=json', {
+      headers: { Cookie: cookieA },
+    });
+    const backup = (await exportRes.json()) as StatsExportJsonDto;
+
+    // Import vào B lần 1
+    const import1Res = await app.request('/api/v1/stats/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieB },
+      body: JSON.stringify(backup),
+    });
+    expect(import1Res.status).toBe(200);
+    const import1 = (await import1Res.json()) as StatsImportResponseDto;
+    expect(import1).toEqual({
+      importedHabits: 2,
+      mergedHabits: 0,
+      importedLogs: 2,
+      skippedLogs: 0,
+    });
+
+    // Kiểm tra B đã có đủ thói quen (active + archived) và logs
+    const bActiveRes = await app.request('/api/v1/habits?archived=false', {
+      headers: { Cookie: cookieB },
+    });
+    const bActive = ((await bActiveRes.json()) as { habits: HabitWithStreakDto[] }).habits;
+    expect(bActive).toHaveLength(1);
+    expect(bActive[0]!.name).toBe('Chạy bộ');
+    expect(bActive[0]!.id).not.toBe(h1.id); // Tạo UUID mới an toàn
+
+    const bArchivedRes = await app.request('/api/v1/habits?archived=true', {
+      headers: { Cookie: cookieB },
+    });
+    const bArchived = ((await bArchivedRes.json()) as { habits: HabitWithStreakDto[] }).habits;
+    expect(bArchived).toHaveLength(1);
+    expect(bArchived[0]!.name).toBe('Không đường');
+
+    const bHabitStatsRes = await app.request(`/api/v1/stats/habits/${bActive[0]!.id}`, {
+      headers: { Cookie: cookieB },
+    });
+    const bHabitStats = (await bHabitStatsRes.json()) as HabitStatsResponseDto;
+    expect(bHabitStats.totalCompletedDays).toBe(1);
+    expect(bHabitStats.recentNotes[0]?.note).toBe('Chạy công viên');
+
+    // Import lại lần 2 vào B -> ghép trùng, không nhân đôi
+    const import2Res = await app.request('/api/v1/stats/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieB },
+      body: JSON.stringify(backup),
+    });
+    expect(import2Res.status).toBe(200);
+    const import2 = (await import2Res.json()) as StatsImportResponseDto;
+    expect(import2).toEqual({
+      importedHabits: 0,
+      mergedHabits: 2,
+      importedLogs: 2,
+      skippedLogs: 0,
+    });
+
+    // Validation & Auth
+    const invalidJsonRes = await app.request('/api/v1/stats/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieB },
+      body: '{invalid-json',
+    });
+    expect(invalidJsonRes.status).toBe(400);
+
+    const emptyHabitsRes = await app.request('/api/v1/stats/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieB },
+      body: JSON.stringify({ habits: [], logs: [] }),
+    });
+    expect(emptyHabitsRes.status).toBe(400);
+
+    const unauthImportRes = await app.request('/api/v1/stats/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(backup),
+    });
+    expect(unauthImportRes.status).toBe(401);
   });
 });

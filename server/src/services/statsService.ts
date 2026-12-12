@@ -5,13 +5,20 @@ import {
   getDateStringInTimezone,
   getIsoWeekday,
   getWeekDateStrings,
+  ORUVA_EXPORT_SCHEMA_VERSION,
+  type ExportedHabitDto,
+  type ExportedHabitLogDto,
   type HabitDto,
   type HabitHeatmapDayDto,
   type HabitNoteItemDto,
   type HabitStatsResponseDto,
   type HeatmapDayDto,
   type StatsDailySeriesItemDto,
+  type StatsExportFormat,
+  type StatsExportJsonDto,
   type StatsHabitQuery,
+  type StatsImportPayload,
+  type StatsImportResponseDto,
   type StatsOverviewQuery,
   type StatsOverviewResponseDto,
   type StatsPeriodComparisonDto,
@@ -28,6 +35,55 @@ import {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WEEKDAY_SHORT_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
+
+const TIME_OF_DAY_EXPORT_LABELS = {
+  morning: 'Sáng',
+  afternoon: 'Chiều',
+  evening: 'Tối',
+  anytime: 'Bất kỳ',
+} as const;
+
+function escapeCsvCell(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  const text = String(value);
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+function toExportedHabit(habit: StoredHabit): ExportedHabitDto {
+  return {
+    id: habit.id,
+    name: habit.name,
+    description: habit.description,
+    type: habit.type,
+    targetValue: habit.targetValue,
+    unit: habit.unit,
+    stepValue: habit.stepValue,
+    scheduleDays: habit.scheduleDays,
+    timeOfDay: habit.timeOfDay,
+    colorToken: habit.colorToken,
+    iconName: habit.iconName,
+    sortOrder: habit.sortOrder,
+    isArchived: habit.isArchived,
+    archivedAt: habit.archivedAt ? habit.archivedAt.toISOString() : null,
+    createdAt: habit.createdAt.toISOString(),
+    updatedAt: habit.updatedAt.toISOString(),
+  };
+}
+
+function toExportedLog(log: StoredHabitLog): ExportedHabitLogDto {
+  return {
+    habitId: log.habitId,
+    logDate: log.logDate,
+    value: log.value,
+    targetSnapshot: log.targetSnapshot,
+    completed: log.completed,
+    note: log.note,
+    updatedAt: log.updatedAt.toISOString(),
+  };
+}
 
 export type StatsServiceOptions = {
   repo?: HabitRepository;
@@ -513,6 +569,200 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         totalCompletedDays,
         heatmap,
         recentNotes,
+      };
+    },
+
+    async exportData(
+      userId: string,
+      timezone: string,
+      format: StatsExportFormat,
+    ): Promise<{ filename: string; contentType: string; body: string }> {
+      const [activeHabits, archivedHabits] = await Promise.all([
+        repo.listHabitsByUser(userId, false),
+        repo.listHabitsByUser(userId, true),
+      ]);
+      const allHabits = [...activeHabits, ...archivedHabits];
+      const logs = await repo.findLogsByHabitIds(
+        userId,
+        allHabits.map((h) => h.id),
+      );
+
+      const now = getNow();
+      const todayDate = getDateStringInTimezone(now, timezone);
+      const filename = `oruva-export-${todayDate}.${format}`;
+
+      const habitById = new Map(allHabits.map((h) => [h.id, h]));
+      const sortedLogs = [...logs].sort((a, b) => {
+        const dateCmp = b.logDate.localeCompare(a.logDate);
+        if (dateCmp !== 0) return dateCmp;
+        const habitA = habitById.get(a.habitId);
+        const habitB = habitById.get(b.habitId);
+        if (!habitA || !habitB) return a.habitId.localeCompare(b.habitId);
+        return (
+          habitA.sortOrder - habitB.sortOrder || habitA.name.localeCompare(habitB.name, 'vi')
+        );
+      });
+
+      if (format === 'json') {
+        const payload: StatsExportJsonDto = {
+          meta: {
+            app: 'Oruva',
+            version: ORUVA_EXPORT_SCHEMA_VERSION,
+            exportedAt: now.toISOString(),
+            timezone,
+            totalHabits: allHabits.length,
+            totalLogs: sortedLogs.length,
+          },
+          habits: allHabits.map(toExportedHabit),
+          logs: sortedLogs.map(toExportedLog),
+        };
+
+        return {
+          filename,
+          contentType: 'application/json; charset=utf-8',
+          body: JSON.stringify(payload, null, 2),
+        };
+      }
+
+      const headers = [
+        'Ngày',
+        'Tên thói quen',
+        'Loại',
+        'Buổi',
+        'Giá trị',
+        'Mục tiêu',
+        'Đơn vị',
+        'Hoàn thành',
+        'Ghi chú',
+        'Trạng thái thói quen',
+      ];
+
+      const rows = sortedLogs
+        .map((log) => {
+          const habit = habitById.get(log.habitId);
+          if (!habit) return null;
+          return [
+            log.logDate,
+            habit.name,
+            habit.type === 'measurable' ? 'Đo lường' : 'Đánh dấu',
+            TIME_OF_DAY_EXPORT_LABELS[habit.timeOfDay],
+            log.value,
+            log.targetSnapshot,
+            habit.unit ?? '',
+            log.completed ? 'Hoàn thành' : 'Chưa đạt',
+            log.note ?? '',
+            habit.isArchived ? 'Đã lưu trữ' : 'Đang hoạt động',
+          ]
+            .map(escapeCsvCell)
+            .join(',');
+        })
+        .filter((row): row is string => row !== null);
+
+      const csvBody = '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+      return {
+        filename,
+        contentType: 'text/csv; charset=utf-8',
+        body: csvBody,
+      };
+    },
+
+    async importData(
+      userId: string,
+      payload: StatsImportPayload,
+    ): Promise<StatsImportResponseDto> {
+      const [activeHabits, archivedHabits] = await Promise.all([
+        repo.listHabitsByUser(userId, false),
+        repo.listHabitsByUser(userId, true),
+      ]);
+      const existingHabits = [...activeHabits, ...archivedHabits];
+
+      // Ghép theo cặp (tên chuẩn hóa + loại), mỗi thói quen hiện có chỉ ghép tối đa 1 lần
+      const existingBuckets = new Map<string, StoredHabit[]>();
+      for (const habit of existingHabits) {
+        const key = `${habit.name.trim().toLowerCase()}::${habit.type}`;
+        const list = existingBuckets.get(key) ?? [];
+        list.push(habit);
+        existingBuckets.set(key, list);
+      }
+
+      const idMap = new Map<string, string>();
+      let importedHabits = 0;
+      let mergedHabits = 0;
+
+      for (const item of payload.habits) {
+        const key = `${item.name.trim().toLowerCase()}::${item.type}`;
+        const bucket = existingBuckets.get(key);
+        const matched = bucket?.shift();
+
+        if (matched) {
+          await repo.updateHabit(userId, matched.id, {
+            description: item.description ?? null,
+            targetValue: item.targetValue,
+            unit: item.unit ?? null,
+            stepValue: item.stepValue,
+            scheduleDays: item.scheduleDays,
+            timeOfDay: item.timeOfDay,
+            colorToken: item.colorToken,
+            iconName: item.iconName,
+            sortOrder: item.sortOrder,
+          });
+
+          if (matched.isArchived !== item.isArchived) {
+            await repo.setHabitArchived(userId, matched.id, item.isArchived);
+          }
+
+          idMap.set(item.id, matched.id);
+          mergedHabits += 1;
+        } else {
+          const created = await repo.createHabit({
+            userId,
+            name: item.name,
+            description: item.description ?? null,
+            type: item.type,
+            targetValue: item.targetValue,
+            unit: item.unit ?? null,
+            stepValue: item.stepValue,
+            scheduleDays: item.scheduleDays,
+            timeOfDay: item.timeOfDay,
+            colorToken: item.colorToken,
+            iconName: item.iconName,
+            sortOrder: item.sortOrder,
+            isArchived: item.isArchived,
+            archivedAt: item.archivedAt ? new Date(item.archivedAt) : null,
+          });
+
+          idMap.set(item.id, created.id);
+          importedHabits += 1;
+        }
+      }
+
+      let importedLogs = 0;
+      let skippedLogs = 0;
+
+      for (const log of payload.logs) {
+        const targetHabitId = idMap.get(log.habitId);
+        if (!targetHabitId) {
+          skippedLogs += 1;
+          continue;
+        }
+
+        await repo.upsertHabitLog({
+          habitId: targetHabitId,
+          userId,
+          logDate: log.logDate,
+          value: log.value,
+          targetSnapshot: log.targetSnapshot,
+          completed: log.completed,
+          note: log.note ?? null,
+        });
+        importedLogs += 1;
+      }
+
+      return {
+        importedHabits,
+        mergedHabits,
+        importedLogs,
+        skippedLogs,
       };
     },
   };

@@ -1,5 +1,11 @@
 import { Hono } from 'hono';
-import { statsHabitQuerySchema, statsOverviewQuerySchema } from '@oruva/shared';
+import {
+  statsExportQuerySchema,
+  statsHabitQuerySchema,
+  statsImportPayloadSchema,
+  statsOverviewQuerySchema,
+} from '@oruva/shared';
+import { AppError } from '../lib/errors.js';
 import { createAuthMiddleware, type AuthVariables } from '../middleware/authMiddleware.js';
 import type { AuthService } from '../services/authService.js';
 import type { StatsService } from '../services/statsService.js';
@@ -36,6 +42,33 @@ export function createStatsRoutes(deps: StatsRouteDeps) {
     });
 
     const result = await deps.statsService.getHabitStats(user.id, user.timezone, habitId, query);
+    return c.json(result, 200);
+  });
+
+  router.get('/export', async (c) => {
+    const user = c.get('user');
+    const query = statsExportQuerySchema.parse({
+      format: c.req.query('format'),
+    });
+
+    const result = await deps.statsService.exportData(user.id, user.timezone, query.format);
+    c.header('Content-Type', result.contentType);
+    c.header('Content-Disposition', `attachment; filename="${result.filename}"`);
+    c.header('Cache-Control', 'no-store');
+    return c.body(result.body, 200);
+  });
+
+  router.post('/import', async (c) => {
+    const user = c.get('user');
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      throw new AppError(400, 'INVALID_JSON', 'Nội dung tệp JSON không hợp lệ');
+    }
+
+    const payload = statsImportPayloadSchema.parse(rawBody);
+    const result = await deps.statsService.importData(user.id, payload);
     return c.json(result, 200);
   });
 

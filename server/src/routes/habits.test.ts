@@ -154,9 +154,9 @@ function createInMemoryHabitRepository(): HabitRepository {
         timeOfDay: input.timeOfDay,
         colorToken: input.colorToken,
         iconName: input.iconName,
-        sortOrder: 0,
-        isArchived: false,
-        archivedAt: null,
+        sortOrder: input.sortOrder ?? 0,
+        isArchived: input.isArchived ?? false,
+        archivedAt: input.archivedAt ?? null,
         createdAt: now,
         updatedAt: now,
       };

@@ -5,6 +5,7 @@ import { ArrowRight, BookOpen, Globe, Monitor, Moon, Palette, Sun, User } from '
 import { COMMON_TIMEZONES, type ThemePreference } from '@oruva/shared';
 import { useAuthUser, useUpdateProfile } from '@/api/auth';
 import { ApiError } from '@/api/http';
+import { DataPortabilityControls } from '@/components/data/DataPortabilityControls';
 import { Button, Card, Tooltip, useToast } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/cn';
@@ -249,6 +250,8 @@ export function SettingsPage() {
               </Link>
             </div>
           </Card>
+
+          <DataPortabilityControls variant="card" />
         </div>
       </div>
     </div>
