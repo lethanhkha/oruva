@@ -17,7 +17,7 @@
 | **04** | **So sánh kỳ trước trên Thống kê** | Điều hướng xem tuần trước / tháng trước và hiển thị chênh lệch phong độ (`+X%` / `-X%`) trên `/insights` | `[x]` |
 | **05** | **Xuất & Nhập dữ liệu cá nhân (Export / Import)** | `GET /api/v1/stats/export?format=csv\|json` (CSV UTF-8 BOM cho Excel, JSON kèm metadata) và `POST /api/v1/stats/import` (khôi phục từ JSON có kiểm tra Zod) + UI tại `/insights` và `/settings` | `[x]` |
 | **06** | **Gamification (Milestones) & Lá Chắn Bảo Vệ Chuỗi (Streak Freeze)** | Engine tính huy hiệu trong `shared/` (chuỗi 7 / 21 / 30 / 100 ngày, tổng check-in, ngày 100%) + cơ chế Streak Freeze tối đa 2 lượt/tháng bảo vệ ngày bỏ lỡ gần nhất trên `/profile`, `/insights`, `/habits/:id` | `[x]` |
-| **07** | **Offline-First Queue (IndexedDB)** | Lưu thao tác check-in/note vào `client/src/lib/offlineQueue.ts` khi mất mạng (kèm timestamp & idempotency key), giữ Optimistic UI, tự đồng bộ tuần tự khi `online` và hiện badge chờ đồng bộ trên `AppShell` | `[ ]` |
+| **07** | **Offline-First Queue (IndexedDB)** | Lưu thao tác check-in/note vào `client/src/lib/offlineQueue.ts` khi mất mạng (kèm timestamp & idempotency key), giữ Optimistic UI, tự đồng bộ tuần tự khi `online` và hiện badge chờ đồng bộ trên `AppShell` | `[x]` |
 | **08** | **Web Push Notification theo múi giờ** | Bảng `push_subscriptions`, cột `reminder_time` (`HH:mm`), VAPID keys, scheduler kiểm tra mỗi phút theo múi giờ user, nâng cấp `sw.js` (`push` & `notificationclick`) và UI tại `/settings` + `HabitFormModal` | `[ ]` |
 | **09** | **Oruva AI Habit Coach (Điểm nhấn đồ án)** | Tổng hợp dữ liệu 14–30 ngày (tỷ lệ theo thứ, buổi, chuỗi, ghi chú `note`), tích hợp Gemini API sinh báo cáo phong độ tuần & đề xuất đổi lịch + Fallback thống kê thông minh, cache theo ngày/tuần, hiển thị trên `/insights` | `[ ]` |
 
@@ -60,7 +60,7 @@
   - API kích hoạt Streak Freeze cho ngày bỏ lỡ gần nhất và endpoint lấy danh sách huy hiệu + tiến độ mở khóa.
   - Trưng bày bộ huy hiệu + thanh tiến độ trên `/profile` và `/insights`, nút kích hoạt Streak Freeze trên màn hình chi tiết thói quen.
 
-### Đợt 7 — Offline-First Queue (IndexedDB) `[ ]`
+### Đợt 7 — Offline-First Queue (IndexedDB) `[x]`
 - **IndexedDB Queue Layer:** Xây dựng module `client/src/lib/offlineQueue.ts` lưu các thao tác check-in/ghi chú khi thiết bị mất mạng (kèm timestamp & idempotency key).
 - **UI & Auto-Sync:**
   - Khi `navigator.onLine === false` hoặc request rớt mạng: ghi vào queue và giữ Optimistic UI thay vì rollback mất thao tác.

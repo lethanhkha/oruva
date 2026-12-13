@@ -12,8 +12,10 @@ import {
   Sun,
 } from 'lucide-react';
 import { useAuthUser, useUpdateProfile } from '@/api/auth';
+import { OfflineSyncBadge } from '@/components/layout/OfflineSyncBadge';
 import { ProfileMenu } from '@/components/layout/ProfileMenu';
 import { Button } from '@/components/ui';
+import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/cn';
 import { SPRING_NAV } from '@/lib/motion';
@@ -64,6 +66,7 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
   const { resolvedTheme, setPreference } = useTheme();
   const { data: user } = useAuthUser();
   const updateProfile = useUpdateProfile();
+  const { isOnline, pendingCount, isSyncing, syncNow } = useOfflineSync(Boolean(user));
   const isDark = resolvedTheme === 'dark';
 
   const handleQuickToggleTheme = () => {
@@ -168,6 +171,13 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <OfflineSyncBadge
+            isOnline={isOnline}
+            pendingCount={pendingCount}
+            isSyncing={isSyncing}
+            onSyncNow={() => void syncNow()}
+            compact
+          />
           <Button
             variant="primary"
             size="icon"
@@ -209,6 +219,12 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            <OfflineSyncBadge
+              isOnline={isOnline}
+              pendingCount={pendingCount}
+              isSyncing={isSyncing}
+              onSyncNow={() => void syncNow()}
+            />
             <button
               type="button"
               onClick={handleQuickToggleTheme}

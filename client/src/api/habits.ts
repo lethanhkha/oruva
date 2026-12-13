@@ -10,6 +10,11 @@ import type {
 } from '@oruva/shared';
 import { ApiError, apiFetch } from './http';
 import { STATS_QUERY_KEY } from './stats';
+import {
+  isOfflineOrNetworkError,
+  offlineQueue,
+  type OfflineQueueItem,
+} from '@/lib/offlineQueue';
 
 export const HABITS_QUERY_KEY = ['habits'] as const;
 export const TODAY_QUERY_KEY = ['today'] as const;
@@ -37,7 +42,44 @@ export function useHabits(archived: boolean) {
 export function useToday(date: string) {
   return useQuery({
     queryKey: todayQueryKey(date),
-    queryFn: () => apiFetch<TodayResponseDto>(`/api/v1/today?date=${encodeURIComponent(date)}`),
+    queryFn: async () => {
+      const response = await apiFetch<TodayResponseDto>(
+        `/api/v1/today?date=${encodeURIComponent(date)}`,
+      );
+      const pendingItems = await offlineQueue.list();
+      const pendingForDate = pendingItems.filter((item) => item.date === date);
+      if (pendingForDate.length === 0) {
+        return response;
+      }
+
+      const pendingByHabit = new Map(pendingForDate.map((item) => [item.habitId, item]));
+      const isToday = response.date === response.todayDate;
+      const overlayList = (list: TodayHabitItemDto[]) =>
+        list.map((entry) => {
+          const queued = pendingByHabit.get(entry.habit.id);
+          return queued
+            ? applyOptimisticItemUpdate(entry, queued.value, isToday, queued.note)
+            : entry;
+        });
+
+      const nextScheduled = overlayList(response.scheduledHabits);
+      const nextOther = overlayList(response.otherHabits);
+      const completedCount = nextScheduled.filter((item) => item.log.completed).length;
+      const scheduledCount = nextScheduled.length;
+      const percentage =
+        scheduledCount === 0 ? 0 : Math.round((completedCount / scheduledCount) * 100);
+
+      return {
+        ...response,
+        scheduledHabits: nextScheduled,
+        otherHabits: nextOther,
+        summary: {
+          completedCount,
+          scheduledCount,
+          percentage,
+        },
+      };
+    },
     placeholderData: (previousData) => previousData,
   });
 }
@@ -155,26 +197,46 @@ function applyOptimisticItemUpdate(
   };
 }
 
+export type UpsertLogMutationResult =
+  | { queued: false; data: UpsertLogResponseDto }
+  | { queued: true; item: OfflineQueueItem };
+
 export function useUpsertHabitLog(options?: {
   onRollbackError?: (error: ApiError, variables: UpsertLogVariables) => void;
+  onQueuedOffline?: (item: OfflineQueueItem, variables: UpsertLogVariables) => void;
 }) {
   const queryClient = useQueryClient();
 
   return useMutation<
-    UpsertLogResponseDto,
+    UpsertLogMutationResult,
     ApiError,
     UpsertLogVariables,
     { previousToday?: TodayResponseDto; queryKey: ReturnType<typeof todayQueryKey> }
   >({
     networkMode: 'always',
-    mutationFn: ({ habitId, date, value, note }) =>
-      apiFetch<UpsertLogResponseDto>(
-        `/api/v1/habits/${habitId}/logs/${encodeURIComponent(date)}`,
-        {
-          method: 'PUT',
-          body: JSON.stringify(note !== undefined ? { value, note } : { value }),
-        },
-      ),
+    mutationFn: async ({ habitId, date, value, note }) => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const item = await offlineQueue.enqueueUpsertHabitLog({ habitId, date, value, note });
+        return { queued: true, item };
+      }
+
+      try {
+        const data = await apiFetch<UpsertLogResponseDto>(
+          `/api/v1/habits/${habitId}/logs/${encodeURIComponent(date)}`,
+          {
+            method: 'PUT',
+            body: JSON.stringify(note !== undefined ? { value, note } : { value }),
+          },
+        );
+        return { queued: false, data };
+      } catch (error) {
+        if (isOfflineOrNetworkError(error)) {
+          const item = await offlineQueue.enqueueUpsertHabitLog({ habitId, date, value, note });
+          return { queued: true, item };
+        }
+        throw error;
+      }
+    },
     onMutate: async (variables) => {
       const key = todayQueryKey(variables.date);
       await queryClient.cancelQueries({ queryKey: key });
@@ -217,7 +279,13 @@ export function useUpsertHabitLog(options?: {
       }
       options?.onRollbackError?.(error, variables);
     },
-    onSuccess: (data, variables) => {
+    onSuccess: (result, variables) => {
+      if (result.queued) {
+        options?.onQueuedOffline?.(result.item, variables);
+        return;
+      }
+
+      const data = result.data;
       const key = todayQueryKey(variables.date);
       queryClient.setQueryData<TodayResponseDto>(key, (current) => {
         if (!current) return current;
@@ -260,7 +328,10 @@ export function useUpsertHabitLog(options?: {
         };
       });
     },
-    onSettled: () => {
+    onSettled: (result) => {
+      if (result?.queued) {
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
