@@ -18,7 +18,7 @@
 | **05** | **Xuất & Nhập dữ liệu cá nhân (Export / Import)** | `GET /api/v1/stats/export?format=csv\|json` (CSV UTF-8 BOM cho Excel, JSON kèm metadata) và `POST /api/v1/stats/import` (khôi phục từ JSON có kiểm tra Zod) + UI tại `/insights` và `/settings` | `[x]` |
 | **06** | **Gamification (Milestones) & Lá Chắn Bảo Vệ Chuỗi (Streak Freeze)** | Engine tính huy hiệu trong `shared/` (chuỗi 7 / 21 / 30 / 100 ngày, tổng check-in, ngày 100%) + cơ chế Streak Freeze tối đa 2 lượt/tháng bảo vệ ngày bỏ lỡ gần nhất trên `/profile`, `/insights`, `/habits/:id` | `[x]` |
 | **07** | **Offline-First Queue (IndexedDB)** | Lưu thao tác check-in/note vào `client/src/lib/offlineQueue.ts` khi mất mạng (kèm timestamp & idempotency key), giữ Optimistic UI, tự đồng bộ tuần tự khi `online` và hiện badge chờ đồng bộ trên `AppShell` | `[x]` |
-| **08** | **Web Push Notification theo múi giờ** | Bảng `push_subscriptions`, cột `reminder_time` (`HH:mm`), VAPID keys, scheduler kiểm tra mỗi phút theo múi giờ user, nâng cấp `sw.js` (`push` & `notificationclick`) và UI tại `/settings` + `HabitFormModal` | `[ ]` |
+| **08** | **Web Push Notification theo múi giờ** | Bảng `push_subscriptions`, cột `reminder_time` (`HH:mm`), VAPID keys, scheduler kiểm tra mỗi phút theo múi giờ user, nâng cấp `sw.js` (`push` & `notificationclick`) và UI tại `/settings` + `HabitFormModal` | `[x]` |
 | **09** | **Oruva AI Habit Coach (Điểm nhấn đồ án)** | Tổng hợp dữ liệu 14–30 ngày (tỷ lệ theo thứ, buổi, chuỗi, ghi chú `note`), tích hợp Gemini API sinh báo cáo phong độ tuần & đề xuất đổi lịch + Fallback thống kê thông minh, cache theo ngày/tuần, hiển thị trên `/insights` | `[ ]` |
 
 ---
@@ -66,7 +66,7 @@
   - Khi `navigator.onLine === false` hoặc request rớt mạng: ghi vào queue và giữ Optimistic UI thay vì rollback mất thao tác.
   - Khi sự kiện `online` kích hoạt: tự động xả hàng đợi tuần tự lên server và hiển thị badge *"Đang chờ đồng bộ (N)"* trên `AppShell`.
 
-### Đợt 8 — Web Push Notification theo múi giờ `[ ]`
+### Đợt 8 — Web Push Notification theo múi giờ `[x]`
 - **Backend:**
   - Thêm bảng `push_subscriptions` và cột `reminder_time` (`HH:mm`, nullable) trên `habits`.
   - Thiết lập VAPID keys và bộ lập lịch nhẹ kiểm tra theo từng phút theo múi giờ từng user để gửi thông báo nhắc đúng giờ cho các thói quen chưa hoàn thành.

@@ -6,6 +6,7 @@ import { COMMON_TIMEZONES, type ThemePreference } from '@oruva/shared';
 import { useAuthUser, useUpdateProfile } from '@/api/auth';
 import { ApiError } from '@/api/http';
 import { DataPortabilityControls } from '@/components/data/DataPortabilityControls';
+import { PushNotificationCard } from '@/components/settings/PushNotificationCard';
 import { Button, Card, Tooltip, useToast } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/cn';
@@ -216,6 +217,8 @@ export function SettingsPage() {
               </div>
             </form>
           </Card>
+
+          <PushNotificationCard />
         </div>
 
         {/* Cột phải (5/12): Liên kết nhanh */}

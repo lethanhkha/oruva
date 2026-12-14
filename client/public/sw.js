@@ -1,8 +1,8 @@
 /* global self, caches, fetch, URL */
-/* Oruva minimal Service Worker for PWA installability.
+/* Oruva Service Worker for PWA installability & Web Push Notifications.
  * Never caches /api/* requests to guarantee fresh multi-device sync.
  */
-const CACHE_NAME = 'oruva-shell-v1';
+const CACHE_NAME = 'oruva-shell-v2';
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -45,6 +45,68 @@ self.addEventListener('fetch', (event) => {
         if (root) return root;
       }
       throw new Error('Offline');
+    }),
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'Nhắc nhở từ Oruva',
+    body: 'Đừng quên check-in thói quen hôm nay nhé!',
+    url: '/',
+    tag: 'oruva-reminder',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        payload = {
+          title: typeof parsed.title === 'string' ? parsed.title : payload.title,
+          body: typeof parsed.body === 'string' ? parsed.body : payload.body,
+          url: typeof parsed.url === 'string' ? parsed.url : payload.url,
+          tag: typeof parsed.tag === 'string' ? parsed.tag : payload.tag,
+        };
+      }
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: payload.tag,
+      renotify: true,
+      data: { url: payload.url },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl =
+    (event.notification.data && typeof event.notification.data.url === 'string'
+      ? event.notification.data.url
+      : '/') || '/';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          if ('navigate' in client) {
+            return client.navigate(targetUrl).then(() => client.focus());
+          }
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
     }),
   );
 });

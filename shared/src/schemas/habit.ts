@@ -35,6 +35,13 @@ export const dateStringSchema = z
   .string()
   .refine(isValidDateString, 'Ngày không hợp lệ (định dạng chuẩn YYYY-MM-DD)');
 
+export const REMINDER_TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export const reminderTimeSchema = z
+  .string()
+  .trim()
+  .regex(REMINDER_TIME_REGEX, 'Giờ nhắc nhở không hợp lệ (định dạng chuẩn HH:mm)');
+
 export const scheduleDaysSchema = z
   .array(
     z
@@ -80,6 +87,10 @@ export const createHabitSchema = z
     stepValue: positiveNumberSchema('Mỗi lần bấm +').optional(),
     scheduleDays: scheduleDaysSchema.default([1, 2, 3, 4, 5, 6, 7]),
     timeOfDay: habitTimeOfDaySchema.default('anytime'),
+    reminderTime: z
+      .union([reminderTimeSchema, z.literal(''), z.null()])
+      .optional()
+      .transform((val) => (val && val.length > 0 ? val : null)),
     colorToken: habitColorTokenSchema.default('emerald'),
     iconName: habitIconNameSchema.default('check-circle-2'),
   })
@@ -130,6 +141,10 @@ export const updateHabitSchema = z
     stepValue: positiveNumberSchema('Mỗi lần bấm +').optional(),
     scheduleDays: scheduleDaysSchema.optional(),
     timeOfDay: habitTimeOfDaySchema.optional(),
+    reminderTime: z
+      .union([reminderTimeSchema, z.literal(''), z.null()])
+      .optional()
+      .transform((val) => (val === undefined ? undefined : val && val.length > 0 ? val : null)),
     colorToken: habitColorTokenSchema.optional(),
     iconName: habitIconNameSchema.optional(),
     sortOrder: z.number().int().min(0).max(10_000).optional(),
@@ -218,6 +233,7 @@ export interface HabitDto {
   stepValue: number;
   scheduleDays: number[];
   timeOfDay: HabitTimeOfDay;
+  reminderTime: string | null;
   colorToken: HabitColorToken;
   iconName: HabitIconName;
   sortOrder: number;
@@ -286,6 +302,7 @@ export interface HabitTemplate {
     stepValue: number;
     scheduleDays: number[];
     timeOfDay: HabitTimeOfDay;
+    reminderTime: string | null;
     colorToken: HabitColorToken;
     iconName: HabitIconName;
   };
@@ -304,6 +321,7 @@ export const QUICK_HABIT_TEMPLATES: readonly HabitTemplate[] = [
       stepValue: 250,
       scheduleDays: [1, 2, 3, 4, 5, 6, 7],
       timeOfDay: 'anytime',
+      reminderTime: null,
       colorToken: 'sky',
       iconName: 'droplets',
     },
@@ -320,6 +338,7 @@ export const QUICK_HABIT_TEMPLATES: readonly HabitTemplate[] = [
       stepValue: 5,
       scheduleDays: [1, 2, 3, 4, 5, 6, 7],
       timeOfDay: 'evening',
+      reminderTime: null,
       colorToken: 'indigo',
       iconName: 'book-open',
     },
@@ -336,6 +355,7 @@ export const QUICK_HABIT_TEMPLATES: readonly HabitTemplate[] = [
       stepValue: 1,
       scheduleDays: [1, 2, 3, 4, 5, 6, 7],
       timeOfDay: 'morning',
+      reminderTime: null,
       colorToken: 'emerald',
       iconName: 'brain',
     },

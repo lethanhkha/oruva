@@ -10,7 +10,7 @@ import {
   type HabitType,
   type HabitWithStreakDto,
 } from '@oruva/shared';
-import { Check } from 'lucide-react';
+import { Bell, Check, X } from 'lucide-react';
 import { useCreateHabit, useUpdateHabit } from '@/api/habits';
 import { ApiError } from '@/api/http';
 import { Button, Input, Modal, Tooltip, useToast } from '@/components/ui';
@@ -30,7 +30,10 @@ export interface HabitFormModalProps {
 }
 
 type FieldErrors = Partial<
-  Record<'name' | 'description' | 'targetValue' | 'unit' | 'stepValue' | 'scheduleDays', string>
+  Record<
+    'name' | 'description' | 'targetValue' | 'unit' | 'stepValue' | 'scheduleDays' | 'reminderTime',
+    string
+  >
 >;
 
 export function HabitFormModal({ open, onClose, editingHabit = null }: HabitFormModalProps) {
@@ -47,6 +50,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
   const [stepValue, setStepValue] = useState('250');
   const [scheduleDays, setScheduleDays] = useState<number[]>([1, 2, 3, 4, 5, 6, 7]);
   const [timeOfDay, setTimeOfDay] = useState<HabitTimeOfDay>('anytime');
+  const [reminderTime, setReminderTime] = useState<string>('');
   const [colorToken, setColorToken] = useState<HabitColorToken>('emerald');
   const [iconName, setIconName] = useState<HabitIconName>('check-circle-2');
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -63,6 +67,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
       setStepValue(String(editingHabit.stepValue));
       setScheduleDays([...editingHabit.scheduleDays]);
       setTimeOfDay(editingHabit.timeOfDay);
+      setReminderTime(editingHabit.reminderTime ?? '');
       setColorToken(editingHabit.colorToken);
       setIconName(editingHabit.iconName);
     } else {
@@ -74,6 +79,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
       setStepValue('250');
       setScheduleDays([1, 2, 3, 4, 5, 6, 7]);
       setTimeOfDay('anytime');
+      setReminderTime('');
       setColorToken('emerald');
       setIconName('check-circle-2');
     }
@@ -105,6 +111,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
         description: description.trim() || null,
         scheduleDays,
         timeOfDay,
+        reminderTime: reminderTime.trim() || null,
         colorToken,
         iconName,
         ...(editingHabit.type === 'measurable'
@@ -156,6 +163,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
         : {}),
       scheduleDays,
       timeOfDay,
+      reminderTime: reminderTime.trim() || null,
       colorToken,
       iconName,
     };
@@ -464,6 +472,56 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
               );
             })}
           </div>
+        </div>
+
+        {/* Reminder Time (Web Push) */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="habit-reminder-time"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-text-primary"
+            >
+              <Bell className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              <span>Giờ nhắc nhở (tùy chọn)</span>
+            </label>
+            {reminderTime && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReminderTime('');
+                  if (errors.reminderTime) {
+                    setErrors((prev) => ({ ...prev, reminderTime: undefined }));
+                  }
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-medium text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary"
+              >
+                <X className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                <span>Tắt giờ nhắc</span>
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2.5">
+            <input
+              id="habit-reminder-time"
+              type="time"
+              value={reminderTime}
+              onChange={(e) => {
+                setReminderTime(e.target.value);
+                if (errors.reminderTime) {
+                  setErrors((prev) => ({ ...prev, reminderTime: undefined }));
+                }
+              }}
+              className="font-stat min-h-[42px] w-40 rounded-xl border border-border-subtle bg-surface px-3 py-2 text-sm text-text-primary transition-colors hover:border-border-hover focus:border-accent focus:outline-none"
+            />
+            <span className="text-xs text-text-muted">
+              Chỉ nhắc nếu hôm nay thuộc lịch và bạn chưa hoàn thành.
+            </span>
+          </div>
+          {errors.reminderTime && (
+            <p className="text-xs font-medium text-danger" role="alert">
+              {errors.reminderTime}
+            </p>
+          )}
         </div>
 
         {/* Color Swatches */}

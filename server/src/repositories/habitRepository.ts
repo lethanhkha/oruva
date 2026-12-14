@@ -14,6 +14,7 @@ export type StoredHabit = {
   stepValue: number;
   scheduleDays: number[];
   timeOfDay: HabitTimeOfDay;
+  reminderTime: string | null;
   colorToken: HabitColorToken;
   iconName: HabitIconName;
   sortOrder: number;
@@ -62,6 +63,7 @@ export type CreateHabitRecordInput = {
   stepValue: number;
   scheduleDays: number[];
   timeOfDay: HabitTimeOfDay;
+  reminderTime?: string | null;
   colorToken: HabitColorToken;
   iconName: HabitIconName;
   sortOrder?: number;
@@ -77,6 +79,7 @@ export type UpdateHabitRecordInput = {
   stepValue?: number;
   scheduleDays?: number[];
   timeOfDay?: HabitTimeOfDay;
+  reminderTime?: string | null;
   colorToken?: HabitColorToken;
   iconName?: HabitIconName;
   sortOrder?: number;
@@ -134,6 +137,7 @@ function mapHabitRow(row: typeof habits.$inferSelect): StoredHabit {
     stepValue: Number(row.stepValue),
     scheduleDays: [...row.scheduleDays],
     timeOfDay: (row.timeOfDay as HabitTimeOfDay) ?? 'anytime',
+    reminderTime: row.reminderTime ?? null,
     colorToken: row.colorToken as HabitColorToken,
     iconName: row.iconName as HabitIconName,
     sortOrder: row.sortOrder,
@@ -208,6 +212,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
           stepValue: String(input.stepValue),
           scheduleDays: input.scheduleDays,
           timeOfDay: input.timeOfDay,
+          reminderTime: input.reminderTime ?? null,
           colorToken: input.colorToken,
           iconName: input.iconName,
           sortOrder: input.sortOrder ?? 0,
@@ -232,6 +237,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
       if (input.stepValue !== undefined) values.stepValue = String(input.stepValue);
       if (input.scheduleDays !== undefined) values.scheduleDays = input.scheduleDays;
       if (input.timeOfDay !== undefined) values.timeOfDay = input.timeOfDay;
+      if (input.reminderTime !== undefined) values.reminderTime = input.reminderTime;
       if (input.colorToken !== undefined) values.colorToken = input.colorToken;
       if (input.iconName !== undefined) values.iconName = input.iconName;
       if (input.sortOrder !== undefined) values.sortOrder = input.sortOrder;

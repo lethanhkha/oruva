@@ -73,6 +73,32 @@ export function addDaysToDateString(dateStr: string, deltaDays: number): string 
 }
 
 /**
+ * Return HH:mm (24-hour, zero-padded) for a Date in the given IANA timezone.
+ * Falls back to Asia/Ho_Chi_Minh if timezone is invalid.
+ */
+export function getTimeStringInTimezone(date: Date, timeZone = 'Asia/Ho_Chi_Minh'): string {
+  const format = (tz: string) => {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(date);
+
+    let hour = parts.find((p) => p.type === 'hour')?.value ?? '00';
+    if (hour === '24') hour = '00';
+    const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+    return `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`;
+  };
+
+  try {
+    return format(timeZone);
+  } catch {
+    return format('Asia/Ho_Chi_Minh');
+  }
+}
+
+/**
  * Return Monday..Sunday (7 YYYY-MM-DD strings) for the week containing `dateStr`.
  */
 export function getWeekDateStrings(dateStr: string): string[] {

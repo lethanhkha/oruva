@@ -2,12 +2,19 @@ import { serve } from '@hono/node-server';
 import { getEnv } from './config/env.js';
 import { closePool } from './db/client.js';
 import { createDrizzleAuthRepository } from './repositories/authRepository.js';
+import { createPushService } from './services/pushService.js';
 import { createApp } from './app.js';
 
 const SESSION_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const PUSH_REMINDER_INTERVAL_MS = 60 * 1000;
 
 const env = getEnv();
-const app = createApp();
+const pushService = createPushService({
+  vapidPublicKey: env.VAPID_PUBLIC_KEY,
+  vapidPrivateKey: env.VAPID_PRIVATE_KEY,
+  vapidSubject: env.VAPID_SUBJECT,
+});
+const app = createApp({ pushService });
 const authRepo = createDrizzleAuthRepository();
 
 const cleanupExpired = async () => {
@@ -26,6 +33,26 @@ const cleanupTimer = setInterval(() => {
 }, SESSION_CLEANUP_INTERVAL_MS);
 cleanupTimer.unref();
 
+const runPushReminders = async () => {
+  try {
+    const result = await pushService.processDueReminders();
+    if (result.sent > 0) {
+      console.log(
+        `[oruva] Sent ${result.sent} push reminder(s) (skipped completed: ${result.skippedCompleted})`,
+      );
+    }
+  } catch (error) {
+    console.error('[oruva] Failed to process push reminders:', error);
+  }
+};
+
+const pushTimer = pushService.isConfigured()
+  ? setInterval(() => {
+      void runPushReminders();
+    }, PUSH_REMINDER_INTERVAL_MS)
+  : null;
+pushTimer?.unref();
+
 const server = serve(
   {
     fetch: app.fetch,
@@ -39,6 +66,7 @@ const server = serve(
 async function shutdown(signal: string) {
   console.log(`[oruva] Received ${signal}, shutting down gracefully...`);
   clearInterval(cleanupTimer);
+  if (pushTimer) clearInterval(pushTimer);
   server.close(async () => {
     await closePool();
     process.exit(0);

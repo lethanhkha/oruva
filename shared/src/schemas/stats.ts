@@ -12,6 +12,7 @@ import {
 import {
   dateStringSchema,
   habitIconNameSchema,
+  reminderTimeSchema,
   scheduleDaysSchema,
   type HabitDto,
   type HabitIconName,
@@ -198,6 +199,10 @@ export const exportedHabitSchema = z.object({
     .max(1_000_000, 'Bước tăng quá lớn'),
   scheduleDays: scheduleDaysSchema.default([1, 2, 3, 4, 5, 6, 7]),
   timeOfDay: habitTimeOfDaySchema.default('anytime'),
+  reminderTime: z
+    .union([reminderTimeSchema, z.literal(''), z.null()])
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : null)),
   colorToken: habitColorTokenSchema.default('emerald'),
   iconName: habitIconNameSchema.default('check-circle-2'),
   sortOrder: z.number().int().min(0).max(10_000).default(0),
@@ -278,6 +283,7 @@ export interface ExportedHabitDto {
   stepValue: number;
   scheduleDays: number[];
   timeOfDay: HabitTimeOfDay;
+  reminderTime?: string | null;
   colorToken: HabitColorToken;
   iconName: HabitIconName;
   sortOrder: number;

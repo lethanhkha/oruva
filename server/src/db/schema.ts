@@ -64,6 +64,7 @@ export const habits = pgTable(
     stepValue: numeric('step_value', { precision: 12, scale: 2 }).notNull().default('1'),
     scheduleDays: smallint('schedule_days').array().notNull(),
     timeOfDay: varchar('time_of_day', { length: 16 }).notNull().default('anytime'),
+    reminderTime: varchar('reminder_time', { length: 5 }),
     colorToken: varchar('color_token', { length: 24 }).notNull().default('emerald'),
     iconName: varchar('icon_name', { length: 40 }).notNull().default('check-circle-2'),
     sortOrder: integer('sort_order').notNull().default(0),
@@ -131,9 +132,30 @@ export const habitStreakFreezes = pgTable(
   ],
 );
 
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: varchar('endpoint', { length: 2048 }).notNull(),
+    p256dh: varchar('p256dh', { length: 512 }).notNull(),
+    auth: varchar('auth', { length: 512 }).notNull(),
+    userAgent: varchar('user_agent', { length: 255 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('push_subscriptions_endpoint_unique').on(table.endpoint),
+    index('push_subscriptions_user_id_idx').on(table.userId),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type SessionRow = typeof sessions.$inferSelect;
 export type HabitRow = typeof habits.$inferSelect;
 export type HabitLogRow = typeof habitLogs.$inferSelect;
 export type HabitStreakFreezeRow = typeof habitStreakFreezes.$inferSelect;
+export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;

@@ -18,6 +18,9 @@ const envSchema = z.object({
     .default('postgresql://oruva:oruva_dev_password@localhost:5432/oruva_db'),
   SESSION_COOKIE_NAME: z.string().min(1).default('oruva_session'),
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  VAPID_PUBLIC_KEY: z.string().trim().optional().default(''),
+  VAPID_PRIVATE_KEY: z.string().trim().optional().default(''),
+  VAPID_SUBJECT: z.string().trim().optional().default('mailto:admin@oruva.app'),
 });
 
 export type Env = z.infer<typeof envSchema>;

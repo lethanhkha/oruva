@@ -9,10 +9,12 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { createAuthRoutes, type AuthRouteDeps } from './routes/auth.js';
 import { createHabitRoutes } from './routes/habits.js';
 import { createHealthRoute, type HealthDeps } from './routes/health.js';
+import { createPushRoutes } from './routes/push.js';
 import { createStatsRoutes } from './routes/stats.js';
 import { createTodayRoutes } from './routes/today.js';
 import { createAuthService } from './services/authService.js';
 import { createHabitService, type HabitService } from './services/habitService.js';
+import { createPushService, type PushService } from './services/pushService.js';
 import { createStatsService, type StatsService } from './services/statsService.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -22,6 +24,7 @@ export type AppDeps = {
   auth?: AuthRouteDeps;
   habitService?: HabitService;
   statsService?: StatsService;
+  pushService?: PushService;
   staticDir?: string | false;
 };
 
@@ -34,6 +37,13 @@ export function createApp(deps: AppDeps = {}) {
   const cookieName = deps.auth?.cookieName ?? env.SESSION_COOKIE_NAME;
   const habitService = deps.habitService ?? createHabitService();
   const statsService = deps.statsService ?? createStatsService();
+  const pushService =
+    deps.pushService ??
+    createPushService({
+      vapidPublicKey: env.VAPID_PUBLIC_KEY,
+      vapidPrivateKey: env.VAPID_PRIVATE_KEY,
+      vapidSubject: env.VAPID_SUBJECT,
+    });
 
   app.use('*', secureHeaders());
   app.onError(errorHandler);
@@ -69,6 +79,14 @@ export function createApp(deps: AppDeps = {}) {
       authService,
       cookieName,
       statsService,
+    }),
+  );
+  app.route(
+    '/api/v1/push',
+    createPushRoutes({
+      authService,
+      cookieName,
+      pushService,
     }),
   );
 

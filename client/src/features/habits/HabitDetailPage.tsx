@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
+  Bell,
   CalendarCheck2,
   CheckCircle2,
   Flame,
@@ -221,6 +222,12 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
                       {data.habit.timeOfDay !== 'anytime' && (
                         <span className="rounded-full bg-accent-soft px-2.5 py-1 font-medium text-accent">
                           Khung giờ: {HABIT_TIME_OF_DAY_META[data.habit.timeOfDay].label}
+                        </span>
+                      )}
+                      {data.habit.reminderTime && (
+                        <span className="font-stat inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-1 font-medium text-text-secondary">
+                          <Bell className="h-3 w-3 text-accent" strokeWidth={2} aria-hidden="true" />
+                          Nhắc lúc {data.habit.reminderTime}
                         </span>
                       )}
                     </div>

@@ -46,6 +46,7 @@ function toHabitDto(habit: StoredHabit): HabitDto {
     stepValue: habit.stepValue,
     scheduleDays: habit.scheduleDays,
     timeOfDay: habit.timeOfDay,
+    reminderTime: habit.reminderTime,
     colorToken: habit.colorToken,
     iconName: habit.iconName,
     sortOrder: habit.sortOrder,
@@ -162,6 +163,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         stepValue,
         scheduleDays: input.scheduleDays,
         timeOfDay: input.timeOfDay,
+        reminderTime: input.reminderTime ?? null,
         colorToken: input.colorToken,
         iconName: input.iconName,
       });
@@ -200,6 +202,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
             : undefined,
         scheduleDays: input.scheduleDays,
         timeOfDay: input.timeOfDay,
+        reminderTime: input.reminderTime,
         colorToken: input.colorToken,
         iconName: input.iconName,
         sortOrder: input.sortOrder,
