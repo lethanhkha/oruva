@@ -19,7 +19,7 @@
 | **06** | **Gamification (Milestones) & Lá Chắn Bảo Vệ Chuỗi (Streak Freeze)** | Engine tính huy hiệu trong `shared/` (chuỗi 7 / 21 / 30 / 100 ngày, tổng check-in, ngày 100%) + cơ chế Streak Freeze tối đa 2 lượt/tháng bảo vệ ngày bỏ lỡ gần nhất trên `/profile`, `/insights`, `/habits/:id` | `[x]` |
 | **07** | **Offline-First Queue (IndexedDB)** | Lưu thao tác check-in/note vào `client/src/lib/offlineQueue.ts` khi mất mạng (kèm timestamp & idempotency key), giữ Optimistic UI, tự đồng bộ tuần tự khi `online` và hiện badge chờ đồng bộ trên `AppShell` | `[x]` |
 | **08** | **Web Push Notification theo múi giờ** | Bảng `push_subscriptions`, cột `reminder_time` (`HH:mm`), VAPID keys, scheduler kiểm tra mỗi phút theo múi giờ user, nâng cấp `sw.js` (`push` & `notificationclick`) và UI tại `/settings` + `HabitFormModal` | `[x]` |
-| **09** | **Oruva AI Habit Coach (Điểm nhấn đồ án)** | Tổng hợp dữ liệu 14–30 ngày (tỷ lệ theo thứ, buổi, chuỗi, ghi chú `note`), tích hợp Gemini API sinh báo cáo phong độ tuần & đề xuất đổi lịch + Fallback thống kê thông minh, cache theo ngày/tuần, hiển thị trên `/insights` | `[ ]` |
+| **09** | **Oruva AI Habit Coach (Điểm nhấn đồ án)** | Tổng hợp dữ liệu 14–30 ngày (tỷ lệ theo thứ, buổi, chuỗi, ghi chú `note`), tích hợp Gemini API sinh báo cáo phong độ tuần & đề xuất đổi lịch + Fallback thống kê thông minh, cache theo ngày/tuần, hiển thị trên `/insights` | `[x]` |
 
 ---
 
@@ -74,7 +74,7 @@
   - Nâng cấp `client/public/sw.js` xử lý `push` và `notificationclick` mở thẳng màn hình Hôm nay.
   - Thêm nút Bật/Tắt thông báo đẩy tại `/settings` và chọn giờ nhắc trong `HabitFormModal`.
 
-### Đợt 9 — Oruva AI Habit Coach (Điểm nhấn đồ án) `[ ]`
+### Đợt 9 — Oruva AI Habit Coach (Điểm nhấn đồ án) `[x]`
 - **Backend Analysis + Gemini API:**
   - Tổng hợp dữ liệu 14–30 ngày gần nhất của user (tỷ lệ theo thứ trong tuần, theo buổi Sáng/Chiều/Tối, chuỗi hiện tại/kỷ lục, các ghi chú ngắn `note`).
   - Tích hợp Gemini API sinh **Báo cáo phong độ tuần & Đề xuất điều chỉnh lịch cụ thể**, kèm cơ chế **Fallback phân tích thống kê thông minh** khi không có API key hoặc AI quá tải (không trả lỗi 500).

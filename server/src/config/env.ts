@@ -21,6 +21,8 @@ const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().trim().optional().default(''),
   VAPID_PRIVATE_KEY: z.string().trim().optional().default(''),
   VAPID_SUBJECT: z.string().trim().optional().default('mailto:admin@oruva.app'),
+  GEMINI_API_KEY: z.string().trim().optional().default(''),
+  GEMINI_MODEL: z.string().trim().optional().default('gemini-2.5-flash'),
 });
 
 export type Env = z.infer<typeof envSchema>;

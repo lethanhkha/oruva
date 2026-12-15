@@ -43,6 +43,13 @@
       "when": 1797228183501,
       "tag": "0005_typical_killraven",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797228645427,
+      "tag": "0006_smooth_shadowcat",
+      "breakpoints": true
     }
   ]
 }

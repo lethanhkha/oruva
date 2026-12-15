@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AiCoachReportDto,
   ApiErrorResponse,
   HabitStatsResponseDto,
   MilestonesResponseDto,
@@ -25,10 +26,35 @@ export function milestonesQueryKey() {
   return [...STATS_QUERY_KEY, 'milestones'] as const;
 }
 
+export function aiCoachQueryKey(days = 21) {
+  return [...STATS_QUERY_KEY, 'ai-coach', { days }] as const;
+}
+
 export function useMilestones() {
   return useQuery({
     queryKey: milestonesQueryKey(),
     queryFn: () => apiFetch<MilestonesResponseDto>('/api/v1/stats/milestones'),
+  });
+}
+
+export function useAiCoachReport(days = 21) {
+  return useQuery({
+    queryKey: aiCoachQueryKey(days),
+    queryFn: () => apiFetch<AiCoachReportDto>(`/api/v1/stats/ai-coach?days=${days}`),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useRefreshAiCoach(days = 21) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<AiCoachReportDto>(`/api/v1/stats/ai-coach/refresh?days=${days}`, {
+        method: 'POST',
+      }),
+    onSuccess: (report) => {
+      queryClient.setQueryData(aiCoachQueryKey(days), report);
+    },
   });
 }
 

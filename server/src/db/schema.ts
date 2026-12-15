@@ -4,6 +4,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   smallint,
@@ -152,6 +153,30 @@ export const pushSubscriptions = pgTable(
   ],
 );
 
+export const aiCoachReports = pgTable(
+  'ai_coach_reports',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reportDate: date('report_date').notNull(),
+    windowDays: integer('window_days').notNull().default(21),
+    source: varchar('source', { length: 16 }).notNull().default('fallback'),
+    payload: jsonb('payload').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('ai_coach_reports_user_date_window_unique').on(
+      table.userId,
+      table.reportDate,
+      table.windowDays,
+    ),
+    index('ai_coach_reports_user_idx').on(table.userId),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type SessionRow = typeof sessions.$inferSelect;
@@ -159,3 +184,4 @@ export type HabitRow = typeof habits.$inferSelect;
 export type HabitLogRow = typeof habitLogs.$inferSelect;
 export type HabitStreakFreezeRow = typeof habitStreakFreezes.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+export type AiCoachReportRow = typeof aiCoachReports.$inferSelect;

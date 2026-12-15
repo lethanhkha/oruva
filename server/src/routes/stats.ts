@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  aiCoachQuerySchema,
   statsExportQuerySchema,
   statsHabitQuerySchema,
   statsImportPayloadSchema,
@@ -7,6 +8,7 @@ import {
 } from '@oruva/shared';
 import { AppError } from '../lib/errors.js';
 import { createAuthMiddleware, type AuthVariables } from '../middleware/authMiddleware.js';
+import type { AiCoachService } from '../services/aiCoachService.js';
 import type { AuthService } from '../services/authService.js';
 import type { StatsService } from '../services/statsService.js';
 
@@ -14,6 +16,7 @@ export type StatsRouteDeps = {
   authService: AuthService;
   cookieName: string;
   statsService: StatsService;
+  aiCoachService?: AiCoachService;
 };
 
 export function createStatsRoutes(deps: StatsRouteDeps) {
@@ -38,6 +41,32 @@ export function createStatsRoutes(deps: StatsRouteDeps) {
     const user = c.get('user');
     const result = await deps.statsService.getMilestones(user.id, user.timezone);
     return c.json(result, 200);
+  });
+
+  router.get('/ai-coach', async (c) => {
+    if (!deps.aiCoachService) {
+      throw new AppError(503, 'AI_COACH_UNAVAILABLE', 'Trợ lý Oruva AI hiện chưa sẵn sàng');
+    }
+    const user = c.get('user');
+    const query = aiCoachQuerySchema.parse({
+      days: c.req.query('days'),
+      refresh: c.req.query('refresh'),
+    });
+    const report = await deps.aiCoachService.getCoachReport(user.id, user.timezone, query);
+    return c.json(report, 200);
+  });
+
+  router.post('/ai-coach/refresh', async (c) => {
+    if (!deps.aiCoachService) {
+      throw new AppError(503, 'AI_COACH_UNAVAILABLE', 'Trợ lý Oruva AI hiện chưa sẵn sàng');
+    }
+    const user = c.get('user');
+    const query = aiCoachQuerySchema.parse({
+      days: c.req.query('days'),
+      refresh: true,
+    });
+    const report = await deps.aiCoachService.getCoachReport(user.id, user.timezone, query);
+    return c.json(report, 200);
   });
 
   router.get('/habits/:id', async (c) => {
