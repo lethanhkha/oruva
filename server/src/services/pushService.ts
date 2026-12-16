@@ -1,4 +1,4 @@
-import webPush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 import {
   getDateStringInTimezone,
   getIsoWeekday,
@@ -59,13 +59,13 @@ export function createPushService(options: PushServiceOptions = {}) {
   const configured = Boolean(vapidPublicKey && vapidPrivateKey);
 
   if (configured && !options.sender) {
-    webPush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+    setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
   }
 
   const sendPayload: PushSender =
     options.sender ??
     (async (sub, payload) => {
-      await webPush.sendNotification(sub, payload, { TTL: 3600 });
+      await sendNotification(sub, payload, { TTL: 3600 });
     });
 
   // In-memory deduplication to prevent firing the same reminder twice within the same minute/day
