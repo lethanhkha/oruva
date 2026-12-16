@@ -1,6 +1,6 @@
-# Pha 8 — Tài Liệu Vận Hành & Bảo Trì (Operations & Maintenance): Oruva
+# Tài Liệu Vận Hành & Bảo Trì (Operations & Maintenance): Oruva v2.0
 
-> **Cập nhật ngày:** 05/12/2026  
+> **Cập nhật ngày:** 16/12/2026 (Oruva v2.0 — 9/9 đợt hoàn tất)  
 > **Môi trường Production:** VPS ZCloudViet (`180.93.102.228`) · Tên miền: `https://oruva.lethanhkha.id.vn`
 
 ---
@@ -11,10 +11,10 @@ Oruva chạy dưới dạng **Single-container Monolith** trên mạng Docker `w
 
 | Thành phần | Tên / Đường dẫn trên VPS | Vai trò |
 | :--- | :--- | :--- |
-| **App Container** | `app-oruva-web` (cổng nội bộ `:3100`, `mem_limit: 192m`) | Hono API (`/api/v1/*`) + Static React SPA (`client/dist`) + Auto Migration |
+| **App Container** | `app-oruva-web` (cổng nội bộ `:3100`, `mem_limit: 192m`) | Hono API (`/api/v1/*`) + Static React SPA (`client/dist`) + Auto Migration + Push Reminder Scheduler (60s) |
 | **Mã nguồn & Env** | `/opt/apps/oruva-web/` & `/opt/apps/oruva-web/.env` (`chmod 600`) | Chứa mã nguồn đóng gói sạch và biến môi trường production |
 | **Compose** | `/opt/apps/docker-compose.yml` (service `oruva-web`) | Quản lý vòng đời container `app-oruva-web` |
-| **Database** | `infra-postgres` → DB `oruva_db`, role `oruva_user` | Lưu trữ `users`, `sessions`, `habits`, `habit_logs` |
+| **Database** | `infra-postgres` → DB `oruva_db`, role `oruva_user` | 7 bảng: `users`, `sessions`, `habits`, `habit_logs`, `habit_streak_freezes`, `push_subscriptions`, `ai_coach_reports` |
 | **Reverse Proxy** | `infra-caddy` (`/opt/infra/Caddyfile`) | Định tuyến HTTPS `oruva.lethanhkha.id.vn` → `app-oruva-web:3100` + Auto-SSL |
 | **Backup** | `/opt/scripts/backup.sh` → `/opt/backups/oruva_db_*.sql.gz` | Sao lưu tự động `oruva_db` (giữ 7 ngày trên VPS, sync về Windows) |
 
@@ -22,13 +22,11 @@ Oruva chạy dưới dạng **Single-container Monolith** trên mạng Docker `w
 
 ## 2. Cấu Hình DNS (Cloudflare)
 
-Để Caddy tự động cấp chứng chỉ SSL Let's Encrypt và người dùng truy cập được `https://oruva.lethanhkha.id.vn`, cần đảm bảo có bản ghi sau trên Cloudflare DNS (`lethanhkha.id.vn`):
-
 | Type | Name | Content / IPv4 | Proxy status |
 | :---: | :--- | :--- | :--- |
-| `A` | `oruva` | `180.93.102.228` | **DNS only** (mây xám, để Caddy tự cấp SSL giống `vendora` và `api-flux`) |
+| `A` | `oruva` | `180.93.102.228` | **DNS only** (mây xám, để Caddy tự cấp SSL Let's Encrypt) |
 
-Kiểm tra DNS từ Windows:
+Kiểm tra nhanh từ Windows:
 ```powershell
 nslookup oruva.lethanhkha.id.vn 1.1.1.1
 curl.exe -I https://oruva.lethanhkha.id.vn/api/v1/health
@@ -40,26 +38,30 @@ curl.exe -I https://oruva.lethanhkha.id.vn/api/v1/health
 
 File `.env` thật đặt tại `/opt/apps/oruva-web/.env` với quyền `chmod 600` (không bao giờ commit lên Git):
 
-| Biến | Giá trị mẫu / Quy ước | Ghi chú |
-| :--- | :--- | :--- |
-| `NODE_ENV` | `production` | Bật `Secure` cookie và tối ưu runtime |
-| `PORT` | `3100` | Cổng lắng nghe nội bộ khớp với Caddyfile & Healthcheck |
-| `DATABASE_URL` | `postgresql://oruva_user:<STRONG_PASSWORD>@infra-postgres:5432/oruva_db` | Kết nối qua mạng Docker `web_net` |
-| `SESSION_COOKIE_NAME` | `oruva_session` | Tên cookie phiên đăng nhập |
-| `SESSION_TTL_DAYS` | `30` | Thời hạn phiên (ngày) |
+| Biến | Giá trị mẫu / Quy ước | Bắt buộc | Ghi chú |
+| :--- | :--- | :---: | :--- |
+| `NODE_ENV` | `production` | Có | Bật `Secure` cookie và tối ưu runtime |
+| `PORT` | `3100` | Có | Cổng lắng nghe nội bộ khớp với Caddyfile & Healthcheck |
+| `DATABASE_URL` | `postgresql://oruva_user:<STRONG_PASSWORD>@infra-postgres:5432/oruva_db` | Có | Kết nối qua mạng Docker `web_net` |
+| `SESSION_COOKIE_NAME` | `oruva_session` | Có | Tên cookie phiên đăng nhập |
+| `SESSION_TTL_DAYS` | `30` | Có | Thời hạn phiên (ngày) |
+| `VAPID_PUBLIC_KEY` | Sinh bằng `npx web-push generate-vapid-keys` | Tùy chọn | Bắt buộc nếu bật tính năng Web Push Notification |
+| `VAPID_PRIVATE_KEY` | Sinh bằng `npx web-push generate-vapid-keys` | Tùy chọn | Khóa bí mật VAPID cho Push Scheduler |
+| `VAPID_SUBJECT` | `mailto:admin@oruva.app` | Tùy chọn | Định danh liên hệ cho Push Service |
+| `GEMINI_API_KEY` | API key từ Google AI Studio | Tùy chọn | Nếu để trống, Oruva AI Coach tự dùng Fallback thống kê thông minh |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Tùy chọn | Model mặc định của Oruva AI Habit Coach |
 
 ---
 
 ## 4. Quy Trình Deploy & Cập Nhật 1-Click
 
-Sau khi chỉnh sửa mã nguồn trên Windows và kiểm thử xong (`npm run typecheck`, `npm run lint`, `npm test`, `npm run build`):
+Sau khi kiểm thử sạch (`npm run typecheck`, `npm run lint`, `npm test`, `npm run build`):
 
 ```powershell
-# 1. Commit & push lịch sử lên GitHub (nếu cần)
-git status
-git push origin main
+# 1. Backup DB trước khi deploy nếu có migration mới
+ssh -n -o BatchMode=yes root@180.93.102.228 "docker exec infra-postgres pg_dump -U postgres --no-owner --no-privileges oruva_db | gzip > /opt/backups/oruva_db_pre_migrate_$(date +%Y%m%d_%H%M).sql.gz"
 
-# 2. Deploy 1-click lên VPS (tự giữ nguyên .env production)
+# 2. Deploy 1-click lên VPS (tự giữ nguyên /opt/apps/oruva-web/.env)
 powershell -ExecutionPolicy Bypass -File T:\VPS_Backups\deploy_to_vps.ps1 -Service oruva-web
 ```
 
@@ -69,21 +71,19 @@ powershell -ExecutionPolicy Bypass -File T:\VPS_Backups\deploy_to_vps.ps1 -Servi
 
 ## 5. Quy Trình Migration Database An Toàn
 
-Container `app-oruva-web` tự động chạy `node server/dist/db/migrate.js` trước khi khởi động server (`CMD` trong `Dockerfile`). Khi có thay đổi schema trong `server/src/db/schema.ts`:
+Container `app-oruva-web` tự động chạy `node server/dist/db/migrate.js` trước khi khởi động server (`CMD` trong `Dockerfile`).
 
-1. Sinh file SQL migration mới ở local: `npm run db:generate` và kiểm tra kỹ file SQL trong `server/drizzle/`.
-2. **Bắt buộc** sao lưu `oruva_db` trên VPS trước khi deploy bản mới:
-   ```powershell
-   ssh -n -o BatchMode=yes root@180.93.102.228 "docker exec infra-postgres pg_dump -U postgres --no-owner --no-privileges oruva_db | gzip > /opt/backups/oruva_db_pre_migrate_$(date +%Y%m%d_%H%M).sql.gz"
-   ```
-3. Chạy `deploy_to_vps.ps1 -Service oruva-web` và kiểm tra log migration bằng `docker logs --tail 30 app-oruva-web`.
+Lịch sử migration hiện tại trong `server/drizzle/`:
+- `0000`–`0003`: Core tables (`users`, `sessions`, `habits`, `habit_logs`, `note`, `time_of_day`).
+- `0004_curious_abomination.sql`: Bảng `habit_streak_freezes` (Đợt 6 — Streak Freeze).
+- `0005_typical_killraven.sql`: Cột `habits.reminder_time` & bảng `push_subscriptions` (Đợt 8 — Web Push).
+- `0006_smooth_shadowcat.sql`: Bảng `ai_coach_reports` (Đợt 9 — AI Coach cache theo ngày).
 
 ---
 
 ## 6. Sao Lưu & Phục Hồi Dữ Liệu (Backup & Restore)
 
 ### 6.1. Sao lưu thủ công
-Script `/opt/scripts/backup.sh` đã tích hợp `oruva_db`:
 ```powershell
 ssh -n -o BatchMode=yes root@180.93.102.228 "/opt/scripts/backup.sh && ls -lh /opt/backups/oruva_db_*.sql.gz | tail -n 3"
 ```
@@ -107,7 +107,7 @@ ssh -n -o BatchMode=yes root@180.93.102.228 "docker ps --filter name=app-oruva-w
 # Kiểm tra RAM thực tế của Oruva và toàn VPS
 ssh -n -o BatchMode=yes root@180.93.102.228 "docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}' app-oruva-web; free -m | head -2; df -h / | tail -1"
 
-# Xem log ứng dụng
+# Xem log ứng dụng & migration
 ssh -n -o BatchMode=yes root@180.93.102.228 "docker logs --tail 50 app-oruva-web"
 ```
 
@@ -117,8 +117,8 @@ ssh -n -o BatchMode=yes root@180.93.102.228 "docker logs --tail 50 app-oruva-web
 
 | Triệu chứng | Nguyên nhân thường gặp | Cách xử lý |
 | :--- | :--- | :--- |
-| **Không truy cập được HTTPS / `ERR_NAME_NOT_RESOLVED`** | Chưa tạo bản ghi DNS A `oruva -> 180.93.102.228` trên Cloudflare | Thêm bản ghi A (DNS-only) trên Cloudflare, đợi 1–5 phút để Caddy cấp SSL |
 | **`502 Bad Gateway` từ Caddy** | `app-oruva-web` đang khởi động lại hoặc crash khi migrate | Chạy `docker logs --tail 50 app-oruva-web` xem chi tiết lỗi |
-| **Không đăng nhập được trên trình duyệt (cookie bị từ chối)** | Truy cập qua HTTP thường khi `NODE_ENV=production` (`Secure` cookie bật) | Luôn truy cập qua `https://oruva.lethanhkha.id.vn` |
-| **Lỗi `429 Too Many Requests` khi đăng nhập/đăng ký** | Vượt ngưỡng rate-limit `10 lần / 15 phút` theo IP | Đợi hết cửa sổ 15 phút hoặc kiểm tra header `X-Forwarded-For` từ Caddy |
+| **Web Push báo chưa cấu hình ở `/settings`** | Thiếu `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` trong `/opt/apps/oruva-web/.env` | Chạy `npx web-push generate-vapid-keys`, thêm vào `.env` trên VPS rồi `docker compose up -d oruva-web` |
+| **Oruva AI Coach hiển thị "Phân tích thông minh" thay vì "Gemini AI"** | Chưa gắn `GEMINI_API_KEY` trong `.env` hoặc Gemini vượt quota tạm thời | Hệ thống tự fallback không lỗi; thêm/kiểm tra `GEMINI_API_KEY` trong `.env` và restart container |
+| **Không đăng nhập được (cookie bị từ chối)** | Truy cập qua HTTP thường khi `NODE_ENV=production` (`Secure` cookie bật) | Luôn truy cập qua `https://oruva.lethanhkha.id.vn` |
 | **Container bị `OOMKilled` khi build** | Chạy build song song nhiều service trên VPS 1 GB RAM | Chạy `docker builder prune -f` và build lại riêng `oruva-web` |

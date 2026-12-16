@@ -1,58 +1,51 @@
-# Pha 6 — Báo Cáo Kiểm Thử Toàn Diện (QA Report): Oruva
+# Báo Cáo Kiểm Thử Toàn Diện (QA Report): Oruva v2.0
 
-> **Ngày kiểm thử:** 05/12/2026  
+> **Cập nhật ngày:** 16/12/2026 (Hoàn tất 9/9 đợt Oruva v2.0)  
 > **Môi trường kiểm thử:**
-> - **Local Production Build:** `npm run build` + `node server/dist/index.js` + PostgreSQL 16 local
+> - **Local Build & Test:** `npm run typecheck`, `npm run lint`, `npm test` (Vitest v3.2.7), `npm run build`
 > - **VPS Production Container:** `app-oruva-web` (`node:22-alpine`) + `infra-postgres` (PostgreSQL 16) + `infra-caddy`
 
 ---
 
-## 1. Tổng Quan Kết Quả
+## 1. Tổng Quan Kết Quả Kiểm Chứng v2.0
 
 | Hạng mục kiểm thử | Công cụ | Kết quả | Chi tiết |
 | :--- | :--- | :---: | :--- |
 | **TypeScript Strict** | `npm run typecheck` | **PASS** | 0 lỗi trên `@oruva/shared`, `@oruva/server`, `@oruva/client` |
-| **ESLint** | `npm run lint` | **PASS** | 0 lỗi, 0 cảnh báo |
-| **Unit & Integration Test** | `npm test` (Vitest v3.2.7) | **PASS** | **5/5 file, 22/22 test** đạt |
-| **Production Build** | `npm run build` | **PASS** | `shared`, `server`, `client` build sạch (`vite build` 2.94s) |
-| **E2E & Visual QA** | Playwright (Chromium headless) | **PASS** | Toàn bộ kịch bản `TC-01` → `TC-24` (trên local build) đạt, 0 page error |
-| **VPS Container & RAM** | Docker + `docker stats` | **PASS** | `Up (healthy)`, RAM runtime **`39.03 MiB / 192 MiB`** (`< 100 MiB`) |
+| **ESLint** | `npm run lint` | **PASS** | 0 lỗi (7 cảnh báo `react-refresh/only-export-components` không ảnh hưởng runtime ở `UserAvatar.tsx` & `motion.tsx`) |
+| **Unit & Integration Test** | `npm test` (Vitest v3.2.7) | **PASS** | **9/9 file, 43/43 test cases** đạt |
+| **Production Build** | `npm run build` | **PASS** | `shared`, `server`, `client` build sạch (`vite build`) |
+| **E2E & Visual QA (v1.0)** | Playwright (Chromium headless) | **PASS** | Toàn bộ kịch bản nền `TC-01` → `TC-24` đạt |
+| **VPS Container & RAM** | Docker + `docker stats` | **PASS** | `Up (healthy)`, HTTPS `200 OK`, RAM trong ngưỡng `< 100 MiB / 192 MiB` |
 
 ---
 
-## 2. Kết Quả Chi Tiết Theo Ma Trận Nghiệm Thu (`TC-01` → `TC-24`)
+## 2. Phân Bổ Bộ Test Tự Động (9 File / 43 Test Cases)
+
+| File kiểm thử | Số test | Phạm vi phủ sóng |
+| :--- | :---: | :--- |
+| `shared/src/streak.test.ts` | 8 | Xác thực ngày, ISO weekday, Smart Streak ngày nghỉ/thưởng `+1`, ngày hôm nay, Streak Freeze nối chuỗi & dò ngày bỏ lỡ gần nhất |
+| `shared/src/milestones.test.ts` | 3 | Engine 11 huy hiệu (chuỗi 7/21/30/100, check-in 10/50/100/365, ngày 100% 1/7/30), `nextMilestone` & an toàn giá trị biên |
+| `client/src/lib/offlineQueue.test.ts` | 3 | Hàng đợi ngoại tuyến: enqueue + coalesce theo `(habitId, date)`, xả tuần tự khi `online`, dừng an toàn khi lỗi mạng & bỏ mục `404` |
+| `server/src/routes/health.test.ts` | 3 | Healthcheck endpoint & xử lý lỗi kết nối DB |
+| `server/src/routes/auth.test.ts` | 6 | Đăng ký, đăng nhập, rate-limit `429`, đổi mật khẩu, quản lý & thu hồi phiên đa thiết bị, cô lập giữa user |
+| `server/src/routes/habits.test.ts` | 8 | CRUD thói quen, ghi chú nhanh `note`, phân nhóm `timeOfDay`, sắp xếp `sortOrder`, lưu trữ/khôi phục, cô lập `user_id` |
+| `server/src/routes/stats.test.ts` | 7 | Tổng quan tuần/tháng, so sánh kỳ trước (`offset`), chi tiết thói quen, Export CSV (UTF-8 BOM + RFC 4180) / JSON, Import xuyên tài khoản & idempotent, Streak Freeze quota `2/tháng`, Milestones API |
+| `server/src/routes/push.test.ts` | 2 | Web Push subscribe/status/test/unsubscribe, tự xóa endpoint `410 Gone`, scheduler đa múi giờ (`Asia/Ho_Chi_Minh` & `Asia/Tokyo`), bỏ qua thói quen đã hoàn thành & chống gửi trùng |
+| `server/src/routes/aiCoach.test.ts` | 3 | Oruva AI Habit Coach: fallback thống kê chính xác theo thứ/buổi/tên thói quen + cache ngày, Gemini API + `/refresh`, hạ cấp êm ái không văng `500` khi Gemini lỗi `429` |
+
+---
+
+## 3. Ma Trận Nghiệm Thu Nền (`TC-01` → `TC-24`) & Mở Rộng v2.0 (`TC-25` → `TC-32`)
 
 | Mã ca | Kịch bản kiểm tra | Phương thức | Kết quả |
 | :---: | :--- | :--- | :---: |
-| `TC-01` | `GET /api/v1/health` trả `200 OK` (`{ status: "ok", db: "connected" }`) | Vitest + E2E + VPS Smoke | **PASS** |
-| `TC-02` | Chuyển đổi Light (`Fresh Mint`) ↔ Dark (`Cozy Midnight`) cập nhật `data-theme` mượt mà | Playwright E2E | **PASS** |
-| `TC-03` | Responsive Desktop (`1440×900`) và Mobile (`390×844`) không tràn ngang | Playwright E2E | **PASS** |
-| `TC-04` | Đăng ký tài khoản hợp lệ vào `/`; đăng ký trùng email trả `409` với thông báo tiếng Việt | Vitest + Playwright E2E | **PASS** |
-| `TC-05` | Đăng nhập sai mật khẩu báo lỗi tiếng Việt; vượt ngưỡng rate-limit trả `429` | Vitest (`auth.test.ts`) | **PASS** |
-| `TC-06` | Đăng nhập 2 ngữ cảnh trình duyệt độc lập; cập nhật tên ở máy 1 đồng bộ sang máy 2 | Playwright E2E | **PASS** |
-| `TC-07` | Đăng xuất xóa session, clear cookie; gọi lại `/api/v1/auth/me` trả `401` | Vitest + Playwright E2E | **PASS** |
-| `TC-08` | Tạo thói quen Đánh dấu xong (`Thiền QA`) hiển thị đúng trên `/` và `/habits` | Playwright E2E | **PASS** |
-| `TC-09` | Tạo thói quen Đếm theo số lượng (`Đọc sách QA`, mục tiêu `20 trang`, bước `5`) | Vitest + Playwright E2E | **PASS** |
-| `TC-10` | Lưu trữ (Archive) sang tab `Đã lưu trữ` và Khôi phục lại đầy đủ lịch sử | Playwright E2E | **PASS** |
-| `TC-11` | **Cô lập bảo mật:** User B gọi `PATCH` / `DELETE` / `PUT log` vào `habitId` của User A trả `404` | Vitest + Playwright E2E | **PASS** |
-| `TC-12` | Check-in 1 chạm thói quen Có/Không chuyển ngay xuống nhóm *Đã hoàn thành* | Playwright E2E | **PASS** |
-| `TC-13` | Bấm `+5` lên `20 / 20 trang` (hoàn thành), vượt mục tiêu `25 / 20`, bấm `-5` về `15 / 20` | Playwright E2E | **PASS** |
-| `TC-14` | Check-in bù ngày hôm qua lưu đúng `log_date`, không ghi đè hôm nay | Playwright E2E | **PASS** |
-| `TC-15` | Ngắt mạng (offline) khi check-in → Optimistic UI tự rollback và hiện Toast lỗi tiếng Việt | Playwright E2E | **PASS** |
-| `TC-16` | Đổi mục tiêu từ `20` lên `30` → log hôm qua vẫn giữ `completed = true` và `targetSnapshot = 20` | Playwright E2E | **PASS** |
-| `TC-17` | Smart Streak: nghỉ ngày không có lịch không gãy chuỗi; làm thêm ngày nghỉ `+1` | Vitest (`streak.test.ts`) | **PASS** |
-| `TC-18` | Smart Streak: hôm nay chưa check-in chưa bị reset chuỗi về `0` | Vitest (`streak.test.ts`) | **PASS** |
-| `TC-19` | Trang `/insights`: chuyển `Tuần này` ↔ `Tháng này`, hiển thị Heatmap & KPI | Vitest + Playwright E2E | **PASS** |
-| `TC-20` | Trang `/habits/:id` hiển thị đúng thông tin và thống kê riêng của thói quen | Playwright E2E | **PASS** |
-| `TC-21` | Empty State hiển thị 3 chip tạo nhanh; bấm `Uống 2000 ml nước` tạo thói quen ngay | Playwright E2E | **PASS** |
-| `TC-22` | Kiểm tra điều hướng bàn phím (`Esc` đóng Modal), trang `/guide`, không lỗi console/JS | Playwright E2E | **PASS** |
-| `TC-23` | Build Docker production trên VPS, migration tự động thành công, RAM **`39.03 MiB`** (`< 100 MiB`) | VPS Docker + `docker stats` | **PASS** |
-| `TC-24` | `GET /manifest.webmanifest` và `GET /sw.js` trả `200 OK`, JSON PWA hợp lệ (`standalone`, >= 2 icons) | Playwright E2E + VPS Smoke | **PASS** |
-
----
-
-## 3. Ghi Nhận & Lưu Ý Sau Kiểm Thử
-
-1. **Hiệu năng bộ nhớ vượt kỳ vọng:** Container `app-oruva-web` chạy production trên VPS chỉ tiêu thụ **~39 MiB RAM** (giới hạn đặt là `192 MiB`), rất an toàn cho VPS 1 GB RAM.
-2. **Dọn dữ liệu QA:** Toàn bộ tài khoản kiểm thử (`qa-*@oruva.test`) phát sinh trong quá trình chạy Playwright trên local đã được xóa sạch khỏi database sau khi kiểm thử.
-3. **DNS & HTTPS Public:** Đã tạo bản ghi DNS `A` (`oruva -> 180.93.102.228`, DNS only) trên Cloudflare; `infra-caddy` đã cấp thành công chứng chỉ SSL Let's Encrypt và xác minh `https://oruva.lethanhkha.id.vn/api/v1/health`, `/`, `/manifest.webmanifest` đều trả về **`HTTP 200`**.
+| `TC-01` → `TC-24` | Toàn bộ luồng lõi v1.0 (Health, Theme, Responsive, Auth, Multi-device, Habits, Check-in, Smart Streak, Heatmap, PWA) | Vitest + Playwright + VPS Smoke | **PASS** |
+| `TC-25` | Quản lý phiên đa thiết bị (`/profile`) & tự đồng bộ mốc `00:00` | Vitest (`auth.test.ts`) + Manual | **PASS** |
+| `TC-26` | Ghi chú nhanh `note`, phân nhóm `timeOfDay`, kéo sắp xếp `sortOrder`, so sánh kỳ trước trên `/insights` | Vitest (`habits.test.ts`, `stats.test.ts`) | **PASS** |
+| `TC-27` | Export CSV UTF-8 BOM mở chuẩn Excel tiếng Việt & Export/Import JSON khôi phục nguyên vẹn | Vitest (`stats.test.ts`) + Manual | **PASS** |
+| `TC-28` | Gamification 11 huy hiệu trên `/profile` & `/insights` + Streak Freeze nối chuỗi & chặn khi hết `2/2` lượt/tháng | Vitest (`milestones.test.ts`, `stats.test.ts`) | **PASS** |
+| `TC-29` | Offline-First Queue (IndexedDB): giữ Optimistic UI khi mất mạng, badge *"Đang chờ đồng bộ (N)"*, tự xả khi `online` | Vitest (`offlineQueue.test.ts`) | **PASS** |
+| `TC-30` | Web Push theo múi giờ: bật/tắt tại `/settings`, chọn `reminderTime`, bỏ qua thói quen đã xong, click mở `/` | Vitest (`push.test.ts`) | **PASS** |
+| `TC-31` | Oruva AI Habit Coach trên `/insights`: bám sát dữ liệu thật, cache theo ngày, Fallback không lỗi `500` khi thiếu/lỗi Gemini | Vitest (`aiCoach.test.ts`) | **PASS** |
+| `TC-32` | Backup `oruva_db` trước migrate, áp dụng migration `0004`–`0006` và deploy `app-oruva-web` lên VPS thành công | VPS Deploy + Smoke Check | **PASS** |
