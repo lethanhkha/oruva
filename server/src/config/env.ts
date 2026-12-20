@@ -26,8 +26,12 @@ const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().trim().optional().default(''),
   VAPID_PRIVATE_KEY: z.string().trim().optional().default(''),
   VAPID_SUBJECT: z.string().trim().optional().default('mailto:admin@oruva.app'),
-  GEMINI_API_KEY: z.string().trim().optional().default(''),
-  GEMINI_MODEL: z.string().trim().optional().default('gemini-2.5-flash'),
+  AI_BASE_URL: z.string().trim().optional().default('https://api.cerebras.ai/v1'),
+  AI_API_KEY: z.string().trim().optional().default(''),
+  AI_MODEL: z.string().trim().optional().default('qwen-3.8-27b'),
+  AI_FALLBACK_BASE_URL: z.string().trim().optional().default('https://api.cerebras.ai/v1'),
+  AI_FALLBACK_API_KEY: z.string().trim().optional().default(''),
+  AI_FALLBACK_MODEL: z.string().trim().optional().default('gpt-oss-120b'),
 });
 
 export type Env = z.infer<typeof envSchema>;

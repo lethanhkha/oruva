@@ -58,8 +58,12 @@ export function createApp(deps: AppDeps = {}) {
   const aiCoachService =
     deps.aiCoachService ??
     createAiCoachService({
-      geminiApiKey: env.GEMINI_API_KEY,
-      geminiModel: env.GEMINI_MODEL,
+      aiBaseUrl: env.AI_BASE_URL,
+      aiApiKey: env.AI_API_KEY,
+      aiModel: env.AI_MODEL,
+      aiFallbackBaseUrl: env.AI_FALLBACK_BASE_URL,
+      aiFallbackApiKey: env.AI_FALLBACK_API_KEY,
+      aiFallbackModel: env.AI_FALLBACK_MODEL,
     });
   const pushService =
     deps.pushService ??

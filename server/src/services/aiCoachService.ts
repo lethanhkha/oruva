@@ -42,14 +42,24 @@ const TIME_OF_DAY_LABELS: Record<HabitTimeOfDay, string> = {
   anytime: 'Linh hoạt cả ngày',
 };
 
-export type GeminiClientFn = (prompt: string) => Promise<string>;
+export type AiClientFn = (prompt: string) => Promise<string>;
+
+interface AiProviderConfig {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+}
 
 export type AiCoachServiceOptions = {
   habitRepo?: HabitRepository;
   cacheRepo?: AiCoachRepository;
-  geminiApiKey?: string;
-  geminiModel?: string;
-  geminiClient?: GeminiClientFn;
+  aiBaseUrl?: string;
+  aiApiKey?: string;
+  aiModel?: string;
+  aiFallbackBaseUrl?: string;
+  aiFallbackApiKey?: string;
+  aiFallbackModel?: string;
+  aiClient?: AiClientFn;
   now?: () => Date;
 };
 
@@ -96,45 +106,57 @@ function getHabitEffectiveStartDate(
   return earliest;
 }
 
-function createDefaultGeminiClient(apiKey: string, model: string): GeminiClientFn {
+function createOpenAiCompatibleClient(providers: AiProviderConfig[]): AiClientFn {
   return async (prompt: string) => {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15_000);
+    let lastError: Error | null = null;
 
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.4,
-            responseMimeType: 'application/json',
+    for (const provider of providers) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20_000);
+
+      try {
+        const url = `${provider.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${provider.apiKey}`,
           },
-        }),
-      });
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: provider.model,
+            temperature: 0.4,
+            response_format: { type: 'json_object' },
+            messages: [{ role: 'user', content: prompt }],
+          }),
+        });
 
-      if (!response.ok) {
-        throw new Error(`Gemini HTTP ${response.status}`);
-      }
+        if (!response.ok) {
+          lastError = new Error(`AI provider HTTP ${response.status}`);
+          continue;
+        }
 
-      const data = (await response.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) {
-        throw new Error('Gemini returned empty text');
+        const data = (await response.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const text = data.choices?.[0]?.message?.content;
+        if (!text) {
+          lastError = new Error('AI provider returned empty text');
+          continue;
+        }
+        return text;
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error('AI provider request failed');
+      } finally {
+        clearTimeout(timeoutId);
       }
-      return text;
-    } finally {
-      clearTimeout(timeoutId);
     }
+
+    throw lastError ?? new Error('No AI provider available');
   };
 }
 
-function buildGeminiPrompt(ctx: AggregatedCoachContext): string {
+function buildCoachPrompt(ctx: AggregatedCoachContext): string {
   const compactData = {
     windowDays: ctx.windowDays,
     overallRate: ctx.overallRate,
@@ -355,26 +377,43 @@ function buildFallbackNarrative(ctx: AggregatedCoachContext): AiCoachNarrative {
 }
 
 function stripJsonCodeFences(raw: string): string {
-  const trimmed = raw.trim();
-  if (trimmed.startsWith('```')) {
-    return trimmed
+  const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  if (withoutThink.startsWith('```')) {
+    return withoutThink
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/, '')
       .trim();
   }
-  return trimmed;
+  return withoutThink;
 }
 
 export function createAiCoachService(options: AiCoachServiceOptions = {}) {
   const habitRepo = options.habitRepo ?? createDrizzleHabitRepository();
   const cacheRepo = options.cacheRepo ?? createDrizzleAiCoachRepository();
-  const geminiApiKey = (options.geminiApiKey ?? '').trim();
-  const geminiModel = (options.geminiModel ?? 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
   const getNow = options.now ?? (() => new Date());
 
-  const geminiClient: GeminiClientFn | null =
-    options.geminiClient ??
-    (geminiApiKey ? createDefaultGeminiClient(geminiApiKey, geminiModel) : null);
+  const providers: AiProviderConfig[] = [];
+  const primaryKey = (options.aiApiKey ?? '').trim();
+  if (primaryKey) {
+    providers.push({
+      baseUrl: (options.aiBaseUrl ?? 'https://api.cerebras.ai/v1').trim() || 'https://api.cerebras.ai/v1',
+      apiKey: primaryKey,
+      model: (options.aiModel ?? 'qwen-3.8-27b').trim() || 'qwen-3.8-27b',
+    });
+  }
+  const fallbackKey = (options.aiFallbackApiKey ?? '').trim();
+  if (fallbackKey) {
+    providers.push({
+      baseUrl:
+        (options.aiFallbackBaseUrl ?? options.aiBaseUrl ?? 'https://api.cerebras.ai/v1').trim() ||
+        'https://api.cerebras.ai/v1',
+      apiKey: fallbackKey,
+      model: (options.aiFallbackModel ?? 'gpt-oss-120b').trim() || 'gpt-oss-120b',
+    });
+  }
+
+  const aiClient: AiClientFn | null =
+    options.aiClient ?? (providers.length > 0 ? createOpenAiCompatibleClient(providers) : null);
 
   return {
     async getCoachReport(
@@ -577,14 +616,14 @@ export function createAiCoachService(options: AiCoachServiceOptions = {}) {
       let narrative: AiCoachNarrative | null = null;
       let source: AiCoachSource = 'fallback';
 
-      if (geminiClient && activeHabits.length > 0 && totalCheckins > 0) {
+      if (aiClient && activeHabits.length > 0 && totalCheckins > 0) {
         try {
-          const rawText = await geminiClient(buildGeminiPrompt(ctx));
+          const rawText = await aiClient(buildCoachPrompt(ctx));
           const parsedJson: unknown = JSON.parse(stripJsonCodeFences(rawText));
           const validated = aiCoachNarrativeSchema.safeParse(parsedJson);
           if (validated.success) {
             narrative = validated.data;
-            source = 'gemini';
+            source = 'ai';
           }
         } catch {
           // Gracefully fall back to statistical analysis without ever throwing 500

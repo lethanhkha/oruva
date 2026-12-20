@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { HabitTimeOfDay } from './common.js';
 
-export const aiCoachSourceSchema = z.enum(['gemini', 'fallback']);
+export const aiCoachSourceSchema = z.enum(['ai', 'gemini', 'fallback']);
 export type AiCoachSource = z.infer<typeof aiCoachSourceSchema>;
 
 export const aiCoachPrioritySchema = z.enum(['high', 'medium', 'low']);

@@ -17,7 +17,7 @@ import type {
   StoredHabitLog,
   StoredStreakFreeze,
 } from '../repositories/habitRepository.js';
-import { createAiCoachService, type GeminiClientFn } from '../services/aiCoachService.js';
+import { createAiCoachService, type AiClientFn } from '../services/aiCoachService.js';
 import { createAuthService } from '../services/authService.js';
 import { createHabitService } from '../services/habitService.js';
 import { createStatsService } from '../services/statsService.js';
@@ -306,7 +306,7 @@ function extractCookieHeader(response: Response): string {
   return setCookie.split(';')[0] ?? '';
 }
 
-function setupCoachApp(geminiClient?: GeminiClientFn) {
+function setupCoachApp(aiClient?: AiClientFn) {
   const now = () => new Date('2026-12-14T10:00:00+07:00');
   const authRepo = createInMemoryAuthRepository();
   const habitRepo = createInMemoryHabitRepository(now);
@@ -317,7 +317,7 @@ function setupCoachApp(geminiClient?: GeminiClientFn) {
   const aiCoachService = createAiCoachService({
     habitRepo,
     cacheRepo,
-    geminiClient,
+    aiClient,
     now,
   });
 
@@ -387,7 +387,7 @@ function setupCoachApp(geminiClient?: GeminiClientFn) {
 }
 
 describe('Oruva AI Habit Coach API (Đợt 9)', () => {
-  it('returns accurate statistical fallback report when GEMINI_API_KEY is absent and caches daily report', async () => {
+  it('returns accurate statistical fallback report when AI_API_KEY is absent and caches daily report', async () => {
     const { app, seedUserWithActivity } = setupCoachApp(undefined);
     const { cookie } = await seedUserWithActivity('fallback@oruva.app');
 
@@ -415,8 +415,8 @@ describe('Oruva AI Habit Coach API (Đợt 9)', () => {
     expect(report2.generatedAt).toBe(report1.generatedAt);
   });
 
-  it('uses Gemini narrative when available and supports POST /refresh', async () => {
-    const mockGemini = vi.fn<GeminiClientFn>(async () =>
+  it('uses AI provider narrative when available and supports POST /refresh', async () => {
+    const mockAi = vi.fn<AiClientFn>(async () =>
       JSON.stringify({
         headline: 'Buổi sáng bứt phá — tối ưu lại nhịp buổi tối',
         summary: 'Thiền buổi sáng đạt 100%, trong khi Đọc sách buổi tối cần chuyển lên khung sớm hơn.',
@@ -433,19 +433,19 @@ describe('Oruva AI Habit Coach API (Đợt 9)', () => {
       }),
     );
 
-    const { app, seedUserWithActivity } = setupCoachApp(mockGemini);
-    const { cookie } = await seedUserWithActivity('gemini@oruva.app');
+    const { app, seedUserWithActivity } = setupCoachApp(mockAi);
+    const { cookie } = await seedUserWithActivity('ai-coach@oruva.app');
 
     const res1 = await app.request('/api/v1/stats/ai-coach', {
       headers: { Cookie: cookie },
     });
     expect(res1.status).toBe(200);
     const report1 = (await res1.json()) as AiCoachReportDto;
-    expect(report1.source).toBe('gemini');
+    expect(report1.source).toBe('ai');
     expect(report1.headline).toContain('Buổi sáng bứt phá');
-    expect(mockGemini).toHaveBeenCalledTimes(1);
+    expect(mockAi).toHaveBeenCalledTimes(1);
 
-    // Refresh forces a fresh Gemini call
+    // Refresh forces a fresh AI call
     const refreshRes = await app.request('/api/v1/stats/ai-coach/refresh', {
       method: 'POST',
       headers: { Cookie: cookie },
@@ -453,16 +453,16 @@ describe('Oruva AI Habit Coach API (Đợt 9)', () => {
     expect(refreshRes.status).toBe(200);
     const refreshed = (await refreshRes.json()) as AiCoachReportDto;
     expect(refreshed.cached).toBe(false);
-    expect(refreshed.source).toBe('gemini');
-    expect(mockGemini).toHaveBeenCalledTimes(2);
+    expect(refreshed.source).toBe('ai');
+    expect(mockAi).toHaveBeenCalledTimes(2);
   });
 
-  it('never throws 500 when Gemini errors or returns malformed JSON — degrades gracefully to fallback', async () => {
-    const failingGemini = vi.fn<GeminiClientFn>(async () => {
-      throw new Error('Gemini 429 quota exceeded');
+  it('never throws 500 when AI provider errors or returns malformed JSON — degrades gracefully to fallback', async () => {
+    const failingAi = vi.fn<AiClientFn>(async () => {
+      throw new Error('AI 429 quota exceeded');
     });
 
-    const { app, seedUserWithActivity } = setupCoachApp(failingGemini);
+    const { app, seedUserWithActivity } = setupCoachApp(failingAi);
     const { cookie } = await seedUserWithActivity('resilient@oruva.app');
 
     const res = await app.request('/api/v1/stats/ai-coach', {
@@ -472,7 +472,7 @@ describe('Oruva AI Habit Coach API (Đợt 9)', () => {
     const report = (await res.json()) as AiCoachReportDto;
     expect(report.source).toBe('fallback');
     expect(report.suggestions.length).toBeGreaterThan(0);
-    expect(failingGemini).toHaveBeenCalledTimes(1);
+    expect(failingAi).toHaveBeenCalledTimes(1);
   });
 
   it('Phase 1: không báo bỏ lỡ cho ngày trước khi tạo thói quen và giới hạn tần suất /refresh', async () => {

@@ -107,8 +107,8 @@ export function AiHabitCoachCard() {
       showToast({
         tone: 'success',
         message:
-          updated.source === 'gemini'
-            ? 'Trợ lý Oruva AI (Gemini) đã cập nhật phân tích mới nhất.'
+          updated.source === 'ai' || updated.source === 'gemini'
+            ? 'Trợ lý Oruva AI đã cập nhật phân tích mới nhất.'
             : 'Đã làm mới phân tích thống kê thông minh.',
       });
     } catch (error) {
@@ -144,19 +144,21 @@ export function AiHabitCoachCard() {
                 <span
                   className={cn(
                     'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                    data.source === 'gemini'
+                    data.source === 'ai' || data.source === 'gemini'
                       ? 'bg-accent-soft text-accent'
                       : 'bg-surface-muted text-text-secondary',
                   )}
                 >
                   <Bot className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
-                  {data.source === 'gemini' ? 'Gemini AI' : 'Phân tích thông minh'}
+                  {data.source === 'ai' || data.source === 'gemini'
+                    ? 'Oruva AI'
+                    : 'Phân tích thông minh'}
                 </span>
               )}
               <Tooltip
                 align="start"
                 ariaLabel="Giải thích Trợ lý Oruva AI"
-                content="Phân tích dữ liệu 21 ngày gần nhất (thứ, buổi, chuỗi và ghi chú) bằng Gemini AI kèm cơ chế dự phòng thống kê thông minh. Kết quả được lưu cache theo ngày."
+                content="Phân tích dữ liệu 21 ngày gần nhất (thứ, buổi, chuỗi và ghi chú) bằng Oruva AI kèm cơ chế dự phòng thống kê thông minh. Kết quả được lưu cache theo ngày."
               />
             </div>
             <p className="mt-0.5 text-xs text-text-secondary">
