@@ -70,6 +70,10 @@ function toExportedHabit(habit: StoredHabit): ExportedHabitDto {
     unit: habit.unit,
     stepValue: habit.stepValue,
     scheduleDays: habit.scheduleDays,
+    frequencyType: habit.frequencyType,
+    weeklyTarget: habit.weeklyTarget,
+    goalDirection: habit.goalDirection,
+    category: habit.category,
     timeOfDay: habit.timeOfDay,
     reminderTime: habit.reminderTime,
     colorToken: habit.colorToken,
@@ -109,6 +113,10 @@ function toHabitDto(habit: StoredHabit): HabitDto {
     unit: habit.unit,
     stepValue: habit.stepValue,
     scheduleDays: habit.scheduleDays,
+    frequencyType: habit.frequencyType,
+    weeklyTarget: habit.weeklyTarget,
+    goalDirection: habit.goalDirection,
+    category: habit.category,
     timeOfDay: habit.timeOfDay,
     reminderTime: habit.reminderTime,
     colorToken: habit.colorToken,
@@ -219,7 +227,10 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         const frozenDates = freezesByHabit.get(habit.id) ?? [];
         streakByHabit.set(
           habit.id,
-          calculateSmartStreak(habit.scheduleDays, habitLogs, todayDate, frozenDates),
+          calculateSmartStreak(habit.scheduleDays, habitLogs, todayDate, frozenDates, {
+            frequencyType: habit.frequencyType,
+            weeklyTarget: habit.weeklyTarget,
+          }),
         );
       }
 
@@ -544,7 +555,10 @@ export function createStatsService(options: StatsServiceOptions = {}) {
           ? getDateStringInTimezone(habit.archivedAt, timezone)
           : todayDate;
 
-      const streak = calculateSmartStreak(habit.scheduleDays, logs, refDate, frozenDateSet);
+      const streak = calculateSmartStreak(habit.scheduleDays, logs, refDate, frozenDateSet, {
+        frequencyType: habit.frequencyType,
+        weeklyTarget: habit.weeklyTarget,
+      });
       const streakFreeze = buildHabitStreakFreezeInfo({
         habit,
         logs,
@@ -683,7 +697,10 @@ export function createStatsService(options: StatsServiceOptions = {}) {
           habit.isArchived && habit.archivedAt
             ? getDateStringInTimezone(habit.archivedAt, timezone)
             : todayDate;
-        const streak = calculateSmartStreak(habit.scheduleDays, habitLogs, refDate, frozenDates);
+        const streak = calculateSmartStreak(habit.scheduleDays, habitLogs, refDate, frozenDates, {
+          frequencyType: habit.frequencyType,
+          weeklyTarget: habit.weeklyTarget,
+        });
         if (streak.longest > longestStreak) {
           longestStreak = streak.longest;
         }
@@ -862,6 +879,10 @@ export function createStatsService(options: StatsServiceOptions = {}) {
               unit: item.unit ?? null,
               stepValue: item.stepValue,
               scheduleDays: item.scheduleDays,
+              frequencyType: item.frequencyType,
+              weeklyTarget: item.weeklyTarget ?? null,
+              goalDirection: item.goalDirection,
+              category: item.category,
               timeOfDay: item.timeOfDay,
               reminderTime: item.reminderTime ?? null,
               colorToken: item.colorToken,
@@ -885,6 +906,10 @@ export function createStatsService(options: StatsServiceOptions = {}) {
               unit: item.unit ?? null,
               stepValue: item.stepValue,
               scheduleDays: item.scheduleDays,
+              frequencyType: item.frequencyType,
+              weeklyTarget: item.weeklyTarget ?? null,
+              goalDirection: item.goalDirection,
+              category: item.category,
               timeOfDay: item.timeOfDay,
               reminderTime: item.reminderTime ?? null,
               colorToken: item.colorToken,

@@ -155,6 +155,10 @@ function createInMemoryHabitRepository(nowFn: () => Date = () => new Date()): Ha
         unit: input.unit,
         stepValue: input.stepValue,
         scheduleDays: [...input.scheduleDays],
+        frequencyType: input.frequencyType ?? 'specific_days',
+        weeklyTarget: input.weeklyTarget ?? null,
+        goalDirection: input.goalDirection ?? 'at_least',
+        category: input.category ?? 'general',
         timeOfDay: input.timeOfDay,
         reminderTime: input.reminderTime ?? null,
         colorToken: input.colorToken,
@@ -179,6 +183,10 @@ function createInMemoryHabitRepository(nowFn: () => Date = () => new Date()): Ha
         unit: input.unit !== undefined ? input.unit : existing.unit,
         stepValue: input.stepValue ?? existing.stepValue,
         scheduleDays: input.scheduleDays ? [...input.scheduleDays] : existing.scheduleDays,
+        frequencyType: input.frequencyType ?? existing.frequencyType,
+        weeklyTarget: input.weeklyTarget !== undefined ? input.weeklyTarget : existing.weeklyTarget,
+        goalDirection: input.goalDirection ?? existing.goalDirection,
+        category: input.category ?? existing.category,
         timeOfDay: input.timeOfDay ?? existing.timeOfDay,
         reminderTime: input.reminderTime !== undefined ? input.reminderTime : existing.reminderTime,
         colorToken: input.colorToken ?? existing.colorToken,
@@ -518,5 +526,69 @@ describe('Oruva AI Habit Coach API (Đợt 9)', () => {
       headers: { Cookie: cookie },
     });
     expect(limitedRefresh.status).toBe(429);
+  });
+
+  it('Phase 3: hỗ trợ trường action có thể áp dụng 1 chạm trong suggestion', async () => {
+    const { app } = setupCoachApp(async () =>
+      JSON.stringify({
+        headline: 'Tối ưu khung giờ cho thói quen đọc sách',
+        summary: 'Bạn hoàn thành tốt vào buổi sáng nhưng hay lỡ buổi tối.',
+        highlights: ['Giữ nhịp tốt đầu tuần.'],
+        dropoffPatterns: ['Hay bỏ lỡ buổi tối.'],
+        suggestions: [
+          {
+            title: 'Chuyển Đọc sách sang buổi sáng',
+            detail: 'Chuyển sang buổi sáng giúp tăng tỷ lệ hoàn thành.',
+            habitName: 'Đọc sách',
+            priority: 'high',
+            action: {
+              type: 'change_time_of_day',
+              label: 'Chuyển sang buổi sáng',
+              timeOfDay: 'morning',
+            },
+          },
+        ],
+      }),
+    );
+
+    const reg = await app.request('/api/v1/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'phase3-coach@oruva.app',
+        password: 'password123',
+        displayName: 'Phase 3 Coach',
+      }),
+    });
+    const cookie = extractCookieHeader(reg);
+
+    const hRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Đọc sách',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+        timeOfDay: 'evening',
+      }),
+    });
+    const createdHabit = ((await hRes.json()) as { habit: HabitWithStreakDto }).habit;
+
+    await app.request(`/api/v1/habits/${createdHabit.id}/logs/2026-12-14`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ value: 1 }),
+    });
+
+    const coachRes = await app.request('/api/v1/stats/ai-coach?days=21', {
+      headers: { Cookie: cookie },
+    });
+    expect(coachRes.status).toBe(200);
+    const report = (await coachRes.json()) as AiCoachReportDto;
+    expect(report.suggestions[0]?.action).toEqual({
+      type: 'change_time_of_day',
+      label: 'Chuyển sang buổi sáng',
+      timeOfDay: 'morning',
+    });
   });
 });

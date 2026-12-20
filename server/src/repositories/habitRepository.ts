@@ -1,5 +1,13 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import type { HabitColorToken, HabitIconName, HabitTimeOfDay, HabitType } from '@oruva/shared';
+import type {
+  HabitCategory,
+  HabitColorToken,
+  HabitFrequencyType,
+  HabitGoalDirection,
+  HabitIconName,
+  HabitTimeOfDay,
+  HabitType,
+} from '@oruva/shared';
 import { getDb } from '../db/client.js';
 import { habitLogs, habits, habitStreakFreezes } from '../db/schema.js';
 
@@ -15,6 +23,10 @@ export type StoredHabit = {
   unit: string | null;
   stepValue: number;
   scheduleDays: number[];
+  frequencyType: HabitFrequencyType;
+  weeklyTarget: number | null;
+  goalDirection: HabitGoalDirection;
+  category: HabitCategory;
   timeOfDay: HabitTimeOfDay;
   reminderTime: string | null;
   colorToken: HabitColorToken;
@@ -64,6 +76,10 @@ export type CreateHabitRecordInput = {
   unit: string | null;
   stepValue: number;
   scheduleDays: number[];
+  frequencyType?: HabitFrequencyType;
+  weeklyTarget?: number | null;
+  goalDirection?: HabitGoalDirection;
+  category?: HabitCategory;
   timeOfDay: HabitTimeOfDay;
   reminderTime?: string | null;
   colorToken: HabitColorToken;
@@ -80,6 +96,10 @@ export type UpdateHabitRecordInput = {
   unit?: string | null;
   stepValue?: number;
   scheduleDays?: number[];
+  frequencyType?: HabitFrequencyType;
+  weeklyTarget?: number | null;
+  goalDirection?: HabitGoalDirection;
+  category?: HabitCategory;
   timeOfDay?: HabitTimeOfDay;
   reminderTime?: string | null;
   colorToken?: HabitColorToken;
@@ -144,6 +164,10 @@ function mapHabitRow(row: typeof habits.$inferSelect): StoredHabit {
     unit: row.unit,
     stepValue: Number(row.stepValue),
     scheduleDays: [...row.scheduleDays],
+    frequencyType: (row.frequencyType as HabitFrequencyType) ?? 'specific_days',
+    weeklyTarget: row.weeklyTarget ?? null,
+    goalDirection: (row.goalDirection as HabitGoalDirection) ?? 'at_least',
+    category: (row.category as HabitCategory) ?? 'general',
     timeOfDay: (row.timeOfDay as HabitTimeOfDay) ?? 'anytime',
     reminderTime: row.reminderTime ?? null,
     colorToken: row.colorToken as HabitColorToken,
@@ -221,6 +245,10 @@ export function createDrizzleHabitRepository(dbOverride?: DbExecutor): HabitRepo
           unit: input.unit,
           stepValue: String(input.stepValue),
           scheduleDays: input.scheduleDays,
+          frequencyType: input.frequencyType ?? 'specific_days',
+          weeklyTarget: input.weeklyTarget ?? null,
+          goalDirection: input.goalDirection ?? 'at_least',
+          category: input.category ?? 'general',
           timeOfDay: input.timeOfDay,
           reminderTime: input.reminderTime ?? null,
           colorToken: input.colorToken,
@@ -246,6 +274,10 @@ export function createDrizzleHabitRepository(dbOverride?: DbExecutor): HabitRepo
       if (input.unit !== undefined) values.unit = input.unit;
       if (input.stepValue !== undefined) values.stepValue = String(input.stepValue);
       if (input.scheduleDays !== undefined) values.scheduleDays = input.scheduleDays;
+      if (input.frequencyType !== undefined) values.frequencyType = input.frequencyType;
+      if (input.weeklyTarget !== undefined) values.weeklyTarget = input.weeklyTarget;
+      if (input.goalDirection !== undefined) values.goalDirection = input.goalDirection;
+      if (input.category !== undefined) values.category = input.category;
       if (input.timeOfDay !== undefined) values.timeOfDay = input.timeOfDay;
       if (input.reminderTime !== undefined) values.reminderTime = input.reminderTime;
       if (input.colorToken !== undefined) values.colorToken = input.colorToken;

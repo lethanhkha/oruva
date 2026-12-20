@@ -21,6 +21,25 @@ export const HABIT_TYPES = ['boolean', 'measurable'] as const;
 export const habitTypeSchema = z.enum(HABIT_TYPES);
 export type HabitType = z.infer<typeof habitTypeSchema>;
 
+export const HABIT_FREQUENCY_TYPES = ['specific_days', 'weekly_target'] as const;
+export const habitFrequencyTypeSchema = z.enum(HABIT_FREQUENCY_TYPES);
+export type HabitFrequencyType = z.infer<typeof habitFrequencyTypeSchema>;
+
+export const HABIT_GOAL_DIRECTIONS = ['at_least', 'at_most'] as const;
+export const habitGoalDirectionSchema = z.enum(HABIT_GOAL_DIRECTIONS);
+export type HabitGoalDirection = z.infer<typeof habitGoalDirectionSchema>;
+
+export const HABIT_CATEGORIES = [
+  'general',
+  'health',
+  'mind',
+  'learning',
+  'productivity',
+  'finance',
+] as const;
+export const habitCategorySchema = z.enum(HABIT_CATEGORIES);
+export type HabitCategory = z.infer<typeof habitCategorySchema>;
+
 export const HABIT_TIME_OF_DAYS = ['anytime', 'morning', 'afternoon', 'evening'] as const;
 export const habitTimeOfDaySchema = z.enum(HABIT_TIME_OF_DAYS);
 export type HabitTimeOfDay = z.infer<typeof habitTimeOfDaySchema>;

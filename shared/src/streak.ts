@@ -1,4 +1,5 @@
 import { addDaysToDateString, getIsoWeekday } from './date.js';
+import type { HabitFrequencyType } from './schemas/common.js';
 
 export type StreakLogEntry = {
   logDate: string; // YYYY-MM-DD
@@ -9,6 +10,37 @@ export type StreakResult = {
   current: number;
   longest: number;
 };
+
+export type StreakOptions = {
+  frequencyType?: HabitFrequencyType;
+  weeklyTarget?: number | null;
+};
+
+function getWeekStartDate(dateStr: string): string {
+  return addDaysToDateString(dateStr, -(getIsoWeekday(dateStr) - 1));
+}
+
+export function computeWeeklyProgress(
+  logs: readonly StreakLogEntry[],
+  referenceDate: string,
+  weeklyTarget: number,
+): { completed: number; target: number; met: boolean } {
+  const weekStart = getWeekStartDate(referenceDate);
+  const weekEnd = addDaysToDateString(weekStart, 6);
+  const completedDates = new Set<string>();
+  for (const log of logs) {
+    if (!log.completed) continue;
+    if (log.logDate >= weekStart && log.logDate <= weekEnd && log.logDate <= referenceDate) {
+      completedDates.add(log.logDate);
+    }
+  }
+  const completed = completedDates.size;
+  return {
+    completed,
+    target: weeklyTarget,
+    met: completed >= weeklyTarget,
+  };
+}
 
 export const STREAK_FREEZE_MONTHLY_LIMIT = 2;
 export const STREAK_FREEZE_MAX_LOOKBACK_DAYS = 7;
@@ -31,6 +63,7 @@ export function calculateSmartStreak(
   logs: readonly StreakLogEntry[],
   referenceDate: string,
   frozenDates: readonly string[] | ReadonlySet<string> = [],
+  options: StreakOptions = {},
 ): StreakResult {
   const completedDates = new Set<string>();
   let earliestCompleted: string | null = null;
@@ -49,8 +82,68 @@ export function calculateSmartStreak(
     return { current: 0, longest: 0 };
   }
 
-  const scheduleSet = new Set(scheduleDays);
   const frozenSet = frozenDates instanceof Set ? frozenDates : new Set(frozenDates);
+
+  if (options.frequencyType === 'weekly_target' && options.weeklyTarget && options.weeklyTarget >= 1) {
+    const target = options.weeklyTarget;
+    const weekCountMap = new Map<string, number>();
+    for (const dateStr of completedDates) {
+      const wk = getWeekStartDate(dateStr);
+      weekCountMap.set(wk, (weekCountMap.get(wk) ?? 0) + 1);
+    }
+
+    const weekHasFreeze = (wkStart: string): boolean => {
+      for (let i = 0; i < 7; i += 1) {
+        if (frozenSet.has(addDaysToDateString(wkStart, i))) return true;
+      }
+      return false;
+    };
+
+    const currentWeekStart = getWeekStartDate(referenceDate);
+    let longest = 0;
+    let running = 0;
+    let wkCursor = getWeekStartDate(earliestCompleted);
+
+    while (wkCursor <= currentWeekStart) {
+      const count = weekCountMap.get(wkCursor) ?? 0;
+      if (wkCursor === currentWeekStart) {
+        if (count > 0) {
+          longest = Math.max(longest, running + count);
+        }
+      } else if (count >= target) {
+        running += count;
+        longest = Math.max(longest, running);
+      } else if (weekHasFreeze(wkCursor)) {
+        running += count;
+        longest = Math.max(longest, running);
+      } else {
+        running = 0;
+      }
+      wkCursor = addDaysToDateString(wkCursor, 7);
+    }
+
+    let current = weekCountMap.get(currentWeekStart) ?? 0;
+    let backWk = addDaysToDateString(currentWeekStart, -7);
+    const earliestWk = getWeekStartDate(earliestCompleted);
+    while (backWk >= earliestWk) {
+      const count = weekCountMap.get(backWk) ?? 0;
+      if (count >= target) {
+        current += count;
+      } else if (weekHasFreeze(backWk)) {
+        current += count;
+      } else {
+        break;
+      }
+      backWk = addDaysToDateString(backWk, -7);
+    }
+
+    return {
+      current,
+      longest: Math.max(longest, current),
+    };
+  }
+
+  const scheduleSet = new Set(scheduleDays);
 
   // 1. Compute longestStreak by scanning chronologically from earliestCompleted to referenceDate
   let longest = 0;
@@ -118,7 +211,11 @@ export function findLatestFreezableMissedDate(
   referenceDate: string,
   frozenDates: readonly string[] | ReadonlySet<string> = [],
   maxLookbackDays = STREAK_FREEZE_MAX_LOOKBACK_DAYS,
+  options: StreakOptions = {},
 ): string | null {
+  if (options.frequencyType === 'weekly_target') {
+    return null;
+  }
   const completedDates = new Set<string>();
   let earliestCompleted: string | null = null;
 

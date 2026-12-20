@@ -2,10 +2,16 @@ import { z } from 'zod';
 import type { MilestonesEvaluation } from '../milestones.js';
 import type { HeatmapLevel } from '../streak.js';
 import {
+  habitCategorySchema,
   habitColorTokenSchema,
+  habitFrequencyTypeSchema,
+  habitGoalDirectionSchema,
   habitTimeOfDaySchema,
   habitTypeSchema,
+  type HabitCategory,
   type HabitColorToken,
+  type HabitFrequencyType,
+  type HabitGoalDirection,
   type HabitTimeOfDay,
   type HabitType,
 } from './common.js';
@@ -198,6 +204,10 @@ export const exportedHabitSchema = z.object({
     .positive('Bước tăng phải lớn hơn 0')
     .max(1_000_000, 'Bước tăng quá lớn'),
   scheduleDays: scheduleDaysSchema.default([1, 2, 3, 4, 5, 6, 7]),
+  frequencyType: habitFrequencyTypeSchema.default('specific_days'),
+  weeklyTarget: z.number().int().min(1).max(7).nullable().optional().transform((val) => val ?? null),
+  goalDirection: habitGoalDirectionSchema.default('at_least'),
+  category: habitCategorySchema.default('general'),
   timeOfDay: habitTimeOfDaySchema.default('anytime'),
   reminderTime: z
     .union([reminderTimeSchema, z.literal(''), z.null()])
@@ -295,6 +305,10 @@ export interface ExportedHabitDto {
   unit: string | null;
   stepValue: number;
   scheduleDays: number[];
+  frequencyType?: HabitFrequencyType;
+  weeklyTarget?: number | null;
+  goalDirection?: HabitGoalDirection;
+  category?: HabitCategory;
   timeOfDay: HabitTimeOfDay;
   reminderTime?: string | null;
   colorToken: HabitColorToken;

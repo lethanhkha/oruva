@@ -153,6 +153,10 @@ function createInMemoryHabitRepository(): HabitRepository {
         unit: input.unit,
         stepValue: input.stepValue,
         scheduleDays: [...input.scheduleDays],
+        frequencyType: input.frequencyType ?? 'specific_days',
+        weeklyTarget: input.weeklyTarget ?? null,
+        goalDirection: input.goalDirection ?? 'at_least',
+        category: input.category ?? 'general',
         timeOfDay: input.timeOfDay,
         reminderTime: input.reminderTime ?? null,
         colorToken: input.colorToken,
@@ -177,6 +181,10 @@ function createInMemoryHabitRepository(): HabitRepository {
         unit: input.unit !== undefined ? input.unit : habit.unit,
         stepValue: input.stepValue ?? habit.stepValue,
         scheduleDays: input.scheduleDays ? [...input.scheduleDays] : habit.scheduleDays,
+        frequencyType: input.frequencyType ?? habit.frequencyType,
+        weeklyTarget: input.weeklyTarget !== undefined ? input.weeklyTarget : habit.weeklyTarget,
+        goalDirection: input.goalDirection ?? habit.goalDirection,
+        category: input.category ?? habit.category,
         timeOfDay: input.timeOfDay ?? habit.timeOfDay,
         reminderTime: input.reminderTime !== undefined ? input.reminderTime : habit.reminderTime,
         colorToken: input.colorToken ?? habit.colorToken,
@@ -847,5 +855,84 @@ describe('Habits CRUD & Today Check-in API (Slice 2 + Slice 3)', () => {
       body: JSON.stringify({ habitIds: [habitA.id, habitA.id] }),
     });
     expect(dupRes.status).toBe(400);
+  });
+
+  it('Phase 3: hỗ trợ weekly_target, goalDirection at_most và category', async () => {
+    const { app } = setupTestApp(new Date('2026-12-04T09:00:00+07:00'));
+    const cookie = await registerUser(app, 'phase3-habits@oruva.app', 'Phase 3 User');
+
+    // 1. Tạo thói quen weekly_target (3 ngày/tuần) + category learning
+    const weeklyRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({
+        name: 'Đọc sách chuyên môn',
+        type: 'boolean',
+        frequencyType: 'weekly_target',
+        weeklyTarget: 3,
+        category: 'learning',
+      }),
+    });
+    expect(weeklyRes.status).toBe(201);
+    const weeklyHabit = ((await weeklyRes.json()) as { habit: HabitWithStreakDto }).habit;
+    expect(weeklyHabit.frequencyType).toBe('weekly_target');
+    expect(weeklyHabit.weeklyTarget).toBe(3);
+    expect(weeklyHabit.category).toBe('learning');
+
+    // 2. Tạo thói quen measurable at_most (giới hạn <= 2 ly cà phê)
+    const limitRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({
+        name: 'Giới hạn cà phê',
+        type: 'measurable',
+        targetValue: 2,
+        stepValue: 1,
+        unit: 'ly',
+        goalDirection: 'at_most',
+        category: 'health',
+      }),
+    });
+    expect(limitRes.status).toBe(201);
+    const limitHabit = ((await limitRes.json()) as { habit: HabitWithStreakDto }).habit;
+    expect(limitHabit.goalDirection).toBe('at_most');
+
+    // Check-in 1 ly -> <= 2 => completed = true
+    const okLogRes = await app.request(`/api/v1/habits/${limitHabit.id}/logs/2026-12-04`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({ value: 1 }),
+    });
+    expect(okLogRes.status).toBe(200);
+    expect(((await okLogRes.json()) as { log: { completed: boolean } }).log.completed).toBe(true);
+
+    // Check-in 3 ly -> > 2 => completed = false
+    const overLogRes = await app.request(`/api/v1/habits/${limitHabit.id}/logs/2026-12-04`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({ value: 3 }),
+    });
+    expect(overLogRes.status).toBe(200);
+    expect(((await overLogRes.json()) as { log: { completed: boolean } }).log.completed).toBe(false);
+
+    // Check-in 2 ngày cho weeklyHabit trong tuần của 2026-12-04 -> weeklyProgress = 2/3
+    await app.request(`/api/v1/habits/${weeklyHabit.id}/logs/2026-12-01`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({ value: 1 }),
+    });
+    await app.request(`/api/v1/habits/${weeklyHabit.id}/logs/2026-12-04`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({ value: 1 }),
+    });
+
+    const todayRes = await app.request('/api/v1/today?date=2026-12-04', {
+      headers: { Cookie: `oruva_session=${cookie}` },
+    });
+    expect(todayRes.status).toBe(200);
+    const todayBody = (await todayRes.json()) as TodayResponseDto;
+    const weeklyItem = todayBody.scheduledHabits.find((i) => i.habit.id === weeklyHabit.id);
+    expect(weeklyItem?.weeklyProgress).toEqual({ completed: 2, target: 3, met: false });
   });
 });

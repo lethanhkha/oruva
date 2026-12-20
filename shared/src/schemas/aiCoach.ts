@@ -21,11 +21,31 @@ export const aiCoachQuerySchema = z.object({
 });
 export type AiCoachQuery = z.infer<typeof aiCoachQuerySchema>;
 
+export const aiCoachActionTypeSchema = z.enum([
+  'adjust_target',
+  'change_time_of_day',
+  'switch_to_weekly_target',
+  'add_schedule_day',
+  'remove_schedule_day',
+]);
+export type AiCoachActionType = z.infer<typeof aiCoachActionTypeSchema>;
+
+export const aiCoachActionSchema = z.object({
+  type: aiCoachActionTypeSchema,
+  label: z.string().trim().min(1).max(80),
+  targetValue: z.number().positive().optional(),
+  timeOfDay: z.enum(['anytime', 'morning', 'afternoon', 'evening']).optional(),
+  weeklyTarget: z.number().int().min(1).max(7).optional(),
+  scheduleDays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
+});
+export type AiCoachActionDto = z.infer<typeof aiCoachActionSchema>;
+
 export const aiCoachSuggestionSchema = z.object({
   title: z.string().trim().min(1).max(140),
   detail: z.string().trim().min(1).max(400),
   habitName: z.string().trim().max(80).nullable().optional().transform((v) => v ?? null),
   priority: aiCoachPrioritySchema.default('medium'),
+  action: aiCoachActionSchema.nullable().optional().transform((v) => v ?? null),
 });
 export type AiCoachSuggestionDto = z.infer<typeof aiCoachSuggestionSchema>;
 

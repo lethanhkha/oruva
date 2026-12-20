@@ -1,10 +1,16 @@
 import { z } from 'zod';
 import { isValidDateString } from '../date.js';
 import {
+  habitCategorySchema,
   habitColorTokenSchema,
+  habitFrequencyTypeSchema,
+  habitGoalDirectionSchema,
   habitTimeOfDaySchema,
   habitTypeSchema,
+  type HabitCategory,
   type HabitColorToken,
+  type HabitFrequencyType,
+  type HabitGoalDirection,
   type HabitTimeOfDay,
   type HabitType,
 } from './common.js';
@@ -86,6 +92,17 @@ export const createHabitSchema = z
       .transform((val) => (val && val.length > 0 ? val : null)),
     stepValue: positiveNumberSchema('Mỗi lần bấm +').optional(),
     scheduleDays: scheduleDaysSchema.default([1, 2, 3, 4, 5, 6, 7]),
+    frequencyType: habitFrequencyTypeSchema.default('specific_days'),
+    weeklyTarget: z
+      .number()
+      .int('Mục tiêu tuần phải là số nguyên')
+      .min(1, 'Tối thiểu 1 ngày/tuần')
+      .max(7, 'Tối đa 7 ngày/tuần')
+      .nullable()
+      .optional()
+      .transform((val) => val ?? null),
+    goalDirection: habitGoalDirectionSchema.default('at_least'),
+    category: habitCategorySchema.default('general'),
     timeOfDay: habitTimeOfDaySchema.default('anytime'),
     reminderTime: z
       .union([reminderTimeSchema, z.literal(''), z.null()])
@@ -110,6 +127,13 @@ export const createHabitSchema = z
           message: 'Vui lòng nhập số lượng cho mỗi lần bấm +',
         });
       }
+    }
+    if (data.frequencyType === 'weekly_target' && (data.weeklyTarget === null || data.weeklyTarget === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['weeklyTarget'],
+        message: 'Vui lòng chọn số ngày mục tiêu mỗi tuần (1–7)',
+      });
     }
   });
 
@@ -140,6 +164,16 @@ export const updateHabitSchema = z
       .transform((val) => (val === undefined ? undefined : val && val.length > 0 ? val : null)),
     stepValue: positiveNumberSchema('Mỗi lần bấm +').optional(),
     scheduleDays: scheduleDaysSchema.optional(),
+    frequencyType: habitFrequencyTypeSchema.optional(),
+    weeklyTarget: z
+      .number()
+      .int('Mục tiêu tuần phải là số nguyên')
+      .min(1, 'Tối thiểu 1 ngày/tuần')
+      .max(7, 'Tối đa 7 ngày/tuần')
+      .nullable()
+      .optional(),
+    goalDirection: habitGoalDirectionSchema.optional(),
+    category: habitCategorySchema.optional(),
     timeOfDay: habitTimeOfDaySchema.optional(),
     reminderTime: z
       .union([reminderTimeSchema, z.literal(''), z.null()])
@@ -232,6 +266,10 @@ export interface HabitDto {
   unit: string | null;
   stepValue: number;
   scheduleDays: number[];
+  frequencyType: HabitFrequencyType;
+  weeklyTarget: number | null;
+  goalDirection: HabitGoalDirection;
+  category: HabitCategory;
   timeOfDay: HabitTimeOfDay;
   reminderTime: string | null;
   colorToken: HabitColorToken;
@@ -258,9 +296,16 @@ export interface HabitLogDto {
   updatedAt: string;
 }
 
+export interface HabitWeeklyProgressDto {
+  completed: number;
+  target: number;
+  met: boolean;
+}
+
 export interface TodayHabitItemDto {
   habit: HabitWithStreakDto;
   isScheduled: boolean;
+  weeklyProgress: HabitWeeklyProgressDto | null;
   log: {
     value: number;
     targetSnapshot: number;

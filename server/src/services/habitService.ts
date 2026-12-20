@@ -1,6 +1,7 @@
 import {
   addDaysToDateString,
   calculateSmartStreak,
+  computeWeeklyProgress,
   findLatestFreezableMissedDate,
   getDateStringInTimezone,
   getIsoWeekday,
@@ -45,6 +46,10 @@ function toHabitDto(habit: StoredHabit): HabitDto {
     unit: habit.unit,
     stepValue: habit.stepValue,
     scheduleDays: habit.scheduleDays,
+    frequencyType: habit.frequencyType,
+    weeklyTarget: habit.weeklyTarget,
+    goalDirection: habit.goalDirection,
+    category: habit.category,
     timeOfDay: habit.timeOfDay,
     reminderTime: habit.reminderTime,
     colorToken: habit.colorToken,
@@ -100,6 +105,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
       logs,
       effectiveRefDate,
       freezes.map((f) => f.freezeDate),
+      { frequencyType: habit.frequencyType, weeklyTarget: habit.weeklyTarget },
     );
   };
 
@@ -143,7 +149,10 @@ export function createHabitService(options: HabitServiceOptions = {}) {
 
         return {
           ...toHabitDto(habit),
-          streak: calculateSmartStreak(habit.scheduleDays, habitLogsList, refDate, frozenDates),
+          streak: calculateSmartStreak(habit.scheduleDays, habitLogsList, refDate, frozenDates, {
+            frequencyType: habit.frequencyType,
+            weeklyTarget: habit.weeklyTarget,
+          }),
         };
       });
     },
@@ -163,6 +172,11 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         unit,
         stepValue,
         scheduleDays: input.scheduleDays,
+        frequencyType: input.frequencyType ?? 'specific_days',
+        weeklyTarget:
+          input.frequencyType === 'weekly_target' ? (input.weeklyTarget ?? 3) : null,
+        goalDirection: input.goalDirection ?? 'at_least',
+        category: input.category ?? 'general',
         timeOfDay: input.timeOfDay,
         reminderTime: input.reminderTime ?? null,
         colorToken: input.colorToken,
@@ -202,6 +216,10 @@ export function createHabitService(options: HabitServiceOptions = {}) {
             ? roundTwoDecimals(input.stepValue)
             : undefined,
         scheduleDays: input.scheduleDays,
+        frequencyType: input.frequencyType,
+        weeklyTarget: input.weeklyTarget,
+        goalDirection: input.goalDirection,
+        category: input.category,
         timeOfDay: input.timeOfDay,
         reminderTime: input.reminderTime,
         colorToken: input.colorToken,
@@ -230,6 +248,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
           logs,
           refDate,
           freezes.map((f) => f.freezeDate),
+          { frequencyType: updated.frequencyType, weeklyTarget: updated.weeklyTarget },
         ),
       };
     },
@@ -264,6 +283,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
           logs,
           refDate,
           freezes.map((f) => f.freezeDate),
+          { frequencyType: updated.frequencyType, weeklyTarget: updated.weeklyTarget },
         ),
       };
     },
@@ -331,7 +351,12 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         const habitLogsList = logsByHabit.get(habit.id) ?? [];
         const habitFreezesList = freezesByHabit.get(habit.id) ?? [];
         const dayLog = logForDateByHabit.get(habit.id);
-        const isScheduled = habit.scheduleDays.includes(weekday);
+        const isScheduled =
+          habit.frequencyType === 'weekly_target' ? true : habit.scheduleDays.includes(weekday);
+        const weeklyProgress =
+          habit.frequencyType === 'weekly_target' && habit.weeklyTarget
+            ? computeWeeklyProgress(habitLogsList, targetDate, habit.weeklyTarget)
+            : null;
 
         const item: TodayHabitItemDto = {
           habit: {
@@ -345,6 +370,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
             ),
           },
           isScheduled,
+          weeklyProgress,
           log: dayLog
             ? {
                 value: dayLog.value,
@@ -433,7 +459,10 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         const existingLog =
           logDate < todayDate ? await repo.findLogByHabitAndDate(userId, habitId, logDate) : null;
         targetSnapshot = existingLog ? existingLog.targetSnapshot : habit.targetValue;
-        completed = normalizedValue >= targetSnapshot;
+        completed =
+          habit.goalDirection === 'at_most'
+            ? normalizedValue <= targetSnapshot
+            : normalizedValue >= targetSnapshot;
       }
 
       const savedLog = await repo.upsertHabitLog({
@@ -455,6 +484,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         allLogs,
         todayDate,
         freezes.map((f) => f.freezeDate),
+        { frequencyType: habit.frequencyType, weeklyTarget: habit.weeklyTarget },
       );
 
       return {

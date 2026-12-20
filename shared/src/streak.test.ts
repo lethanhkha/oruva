@@ -3,6 +3,7 @@ import {
   addDaysToDateString,
   calculateSmartStreak,
   computeHeatmapLevel,
+  computeWeeklyProgress,
   findLatestFreezableMissedDate,
   getIsoWeekday,
   getWeekDateStrings,
@@ -155,5 +156,37 @@ describe('Date & Smart Streak Engine (@oruva/shared)', () => {
     const daily = [1, 2, 3, 4, 5, 6, 7];
     const logs = [{ logDate: '2026-12-12', completed: true }];
     expect(findLatestFreezableMissedDate(daily, logs, '2026-12-12')).toBeNull();
+  });
+
+  it('computes Smart Streak and weeklyProgress for weekly_target habits', () => {
+    // Week 1 (2026-11-30..2026-12-06): 3 completions (target 3 -> met)
+    // Week 2 (2026-12-07..2026-12-13): 3 completions (target 3 -> met)
+    // Week 3 (2026-12-14..2026-12-20): 2 completions so far on 2026-12-16
+    const logs = [
+      { logDate: '2026-12-01', completed: true },
+      { logDate: '2026-12-03', completed: true },
+      { logDate: '2026-12-05', completed: true },
+      { logDate: '2026-12-08', completed: true },
+      { logDate: '2026-12-10', completed: true },
+      { logDate: '2026-12-12', completed: true },
+      { logDate: '2026-12-14', completed: true },
+      { logDate: '2026-12-16', completed: true },
+    ];
+
+    expect(
+      calculateSmartStreak([1, 2, 3, 4, 5, 6, 7], logs, '2026-12-16', [], {
+        frequencyType: 'weekly_target',
+        weeklyTarget: 3,
+      }),
+    ).toEqual({
+      current: 8,
+      longest: 8,
+    });
+
+    expect(computeWeeklyProgress(logs, '2026-12-16', 3)).toEqual({
+      completed: 2,
+      target: 3,
+      met: false,
+    });
   });
 });

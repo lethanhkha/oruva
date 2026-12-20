@@ -161,7 +161,8 @@ function buildGeminiPrompt(ctx: AggregatedCoachContext): string {
     '      "title": "Đề xuất hành động cụ thể ngắn gọn",',
     '      "detail": "Giải thích chi tiết cách đổi lịch/giờ nhắc/mục tiêu cho thói quen cụ thể",',
     '      "habitName": "Tên thói quen liên quan hoặc null",',
-    '      "priority": "high | medium | low"',
+    '      "priority": "high | medium | low",',
+    '      "action": null hoặc {"type": "change_time_of_day | switch_to_weekly_target | adjust_target", "label": "Nhãn nút ngắn gọn", "timeOfDay": "morning|afternoon|evening|anytime", "weeklyTarget": 3, "targetValue": 10}',
     '    }',
     '  ]',
     '}',
@@ -192,6 +193,7 @@ function buildFallbackNarrative(ctx: AggregatedCoachContext): AiCoachNarrative {
             'Bắt đầu từ những việc mất dưới 10 phút như Uống đủ nước hoặc Đọc 10 trang sách, kèm giờ nhắc cố định.',
           habitName: null,
           priority: 'high',
+          action: null,
         },
       ],
     };
@@ -215,6 +217,7 @@ function buildFallbackNarrative(ctx: AggregatedCoachContext): AiCoachNarrative {
             'Hoàn thành 1 thói quen nhỏ trước tiên để tạo đà tâm lý và đặt giờ nhắc nhở trong phần chỉnh sửa thói quen.',
           habitName: firstHabit?.name ?? null,
           priority: 'high',
+          action: null,
         },
       ],
     };
@@ -297,15 +300,27 @@ function buildFallbackNarrative(ctx: AggregatedCoachContext): AiCoachNarrative {
 
   const suggestions: AiCoachSuggestionDto[] = [];
   if (weakHabit && weakHabit.completionRate < 75) {
-    const suggestedSlot =
-      ctx.strongestTimeOfDay && ctx.strongestTimeOfDay.timeOfDay !== weakHabit.timeOfDay
-        ? ctx.strongestTimeOfDay.label.toLowerCase()
-        : 'khung giờ cố định dễ nhớ hơn';
+    const canSwitchTimeOfDay =
+      ctx.strongestTimeOfDay && ctx.strongestTimeOfDay.timeOfDay !== weakHabit.timeOfDay;
+    const suggestedSlot = canSwitchTimeOfDay
+      ? ctx.strongestTimeOfDay!.label.toLowerCase()
+      : 'khung giờ cố định dễ nhớ hơn';
     suggestions.push({
       title: `Điều chỉnh khung giờ cho "${weakHabit.name}"`,
       detail: `"${weakHabit.name}" mới đạt ${weakHabit.completionRate}% (${weakHabit.missedDays} ngày bỏ lỡ). Thử chuyển sang ${suggestedSlot} hoặc đặt giờ nhắc Web Push để không bị quên.`,
       habitName: weakHabit.name,
       priority: 'high',
+      action: canSwitchTimeOfDay
+        ? {
+            type: 'change_time_of_day',
+            label: `Chuyển sang ${ctx.strongestTimeOfDay!.label.toLowerCase()}`,
+            timeOfDay: ctx.strongestTimeOfDay!.timeOfDay,
+          }
+        : {
+            type: 'switch_to_weekly_target',
+            label: 'Đổi sang 4 ngày/tuần',
+            weeklyTarget: 4,
+          },
     });
   }
 
@@ -315,6 +330,7 @@ function buildFallbackNarrative(ctx: AggregatedCoachContext): AiCoachNarrative {
       detail: `${weakDayLabel} là ngày dễ rớt nhịp nhất (${ctx.weakestWeekday.completionRate}%). Bạn có thể chuyển bớt thói quen không bắt buộc ra khỏi ${weakDayLabel} để bảo vệ chuỗi thông minh.`,
       habitName: null,
       priority: 'medium',
+      action: null,
     });
   }
 
@@ -324,6 +340,7 @@ function buildFallbackNarrative(ctx: AggregatedCoachContext): AiCoachNarrative {
       detail: `Vì "${topHabit.name}" đã rất ổn định (${topHabit.completionRate}%), hãy dùng nó làm điểm neo (Habit Stacking) để kéo các thói quen còn yếu đi lên cùng lúc.`,
       habitName: topHabit.name,
       priority: 'low',
+      action: null,
     });
   }
 
@@ -425,7 +442,10 @@ export function createAiCoachService(options: AiCoachServiceOptions = {}) {
         const habitLogs = logsByHabit.get(habit.id) ?? [];
         const effectiveStartDate = getHabitEffectiveStartDate(habit, habitLogs, timezone);
         const frozenDates = freezesByHabit.get(habit.id) ?? [];
-        const streak = calculateSmartStreak(habit.scheduleDays, habitLogs, reportDate, frozenDates);
+        const streak = calculateSmartStreak(habit.scheduleDays, habitLogs, reportDate, frozenDates, {
+          frequencyType: habit.frequencyType,
+          weeklyTarget: habit.weeklyTarget,
+        });
 
         let habitScheduled = 0;
         let habitCompletedScheduled = 0;
