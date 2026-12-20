@@ -20,7 +20,7 @@ export function TodayHabitCard({
   onUpdateNote,
   onEditHabit,
 }: TodayHabitCardProps) {
-  const { habit, log } = item;
+  const { habit, log, weeklyProgress } = item;
   const colorMeta = HABIT_COLOR_META[habit.colorToken];
   const Icon = HABIT_ICON_MAP[habit.iconName].icon;
 
@@ -251,6 +251,19 @@ export function TodayHabitCard({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {weeklyProgress && (
+              <span
+                className={cn(
+                  'font-stat inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium',
+                  weeklyProgress.met
+                    ? 'bg-accent-soft text-accent'
+                    : 'bg-surface-muted text-text-secondary',
+                )}
+                title={`Mục tiêu tuần: ${weeklyProgress.completed}/${weeklyProgress.target} ngày`}
+              >
+                {weeklyProgress.completed}/{weeklyProgress.target} tuần
+              </span>
+            )}
             {habit.streak.current > 0 && (
               <span
                 className="font-stat inline-flex items-center gap-1 rounded-full bg-streak-soft px-2.5 py-1 text-xs font-medium text-streak"
@@ -367,12 +380,20 @@ export function TodayHabitCard({
                     <strong className="font-semibold text-text-primary">
                       {formatViNumber(log.value)}
                     </strong>{' '}
-                    / {formatViNumber(log.targetSnapshot)}
+                    / {habit.goalDirection === 'at_most' ? '≤ ' : ''}
+                    {formatViNumber(log.targetSnapshot)}
                     {unitSuffix}
                   </span>
                   {exceeded && (
-                    <span className="whitespace-nowrap rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-accent">
-                      Vượt mục tiêu
+                    <span
+                      className={cn(
+                        'whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
+                        habit.goalDirection === 'at_most'
+                          ? 'bg-danger-soft text-danger'
+                          : 'bg-accent-soft text-accent',
+                      )}
+                    >
+                      {habit.goalDirection === 'at_most' ? 'Vượt giới hạn' : 'Vượt mục tiêu'}
                     </span>
                   )}
                 </button>
@@ -388,6 +409,19 @@ export function TodayHabitCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {weeklyProgress && (
+            <span
+              className={cn(
+                'font-stat inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium',
+                weeklyProgress.met
+                  ? 'bg-accent-soft text-accent'
+                  : 'bg-surface-muted text-text-secondary',
+              )}
+              title={`Mục tiêu tuần: ${weeklyProgress.completed}/${weeklyProgress.target} ngày`}
+            >
+              {weeklyProgress.completed}/{weeklyProgress.target} tuần
+            </span>
+          )}
           {habit.streak.current > 0 && (
             <span
               className="font-stat inline-flex items-center gap-1 rounded-full bg-streak-soft px-2.5 py-1 text-xs font-medium text-streak"

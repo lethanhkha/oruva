@@ -169,7 +169,9 @@ function applyOptimisticItemUpdate(
   const nextCompleted =
     item.habit.type === 'boolean'
       ? normalizedValue >= 1
-      : normalizedValue >= item.log.targetSnapshot;
+      : item.habit.goalDirection === 'at_most'
+        ? normalizedValue <= item.log.targetSnapshot
+        : normalizedValue >= item.log.targetSnapshot;
 
   let nextCurrentStreak = item.habit.streak.current;
   if (isToday && nextCompleted !== item.log.completed) {
@@ -178,8 +180,20 @@ function applyOptimisticItemUpdate(
       : Math.max(0, item.habit.streak.current - 1);
   }
 
+  let nextWeeklyProgress = item.weeklyProgress;
+  if (item.weeklyProgress && nextCompleted !== item.log.completed) {
+    const delta = nextCompleted ? 1 : -1;
+    const completed = Math.max(0, item.weeklyProgress.completed + delta);
+    nextWeeklyProgress = {
+      ...item.weeklyProgress,
+      completed,
+      met: completed >= item.weeklyProgress.target,
+    };
+  }
+
   return {
     ...item,
+    weeklyProgress: nextWeeklyProgress,
     habit: {
       ...item.habit,
       streak: {

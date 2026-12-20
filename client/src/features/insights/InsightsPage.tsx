@@ -14,11 +14,13 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import type { StatsRange } from '@oruva/shared';
+import { useAuthUser } from '@/api/auth';
 import { useStatsOverview } from '@/api/stats';
 import { DataPortabilityControls } from '@/components/data/DataPortabilityControls';
 import { MilestonesSection } from '@/components/gamification/MilestonesSection';
 import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
 import { AiHabitCoachCard } from '@/components/insights/AiHabitCoachCard';
+import { ShareProgressButton } from '@/components/insights/ShareProgressButton';
 import { Button, Card, Skeleton, Tooltip } from '@/components/ui';
 import { AnimatedNumber } from '@/lib/motion';
 import { EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motionConfig';
@@ -45,6 +47,7 @@ export function InsightsPage() {
   const [range, setRange] = useState<StatsRange>('week');
   const [offset, setOffset] = useState(0);
   const [hoveredBarKey, setHoveredBarKey] = useState<string | null>(null);
+  const { data: user } = useAuthUser();
   const statsQuery = useStatsOverview(range, 6, offset);
   const data = statsQuery.data;
 
@@ -84,6 +87,15 @@ export function InsightsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {data && data.summary.activeHabitsCount > 0 && (
+            <ShareProgressButton
+              displayName={user?.displayName ?? 'Bạn'}
+              completionRate={data.summary.completionRate}
+              bestStreak={data.summary.longestStreak}
+              totalCheckins={data.summary.totalCompletedCheckins}
+              periodLabel={data.period.label}
+            />
+          )}
           {data && data.summary.activeHabitsCount > 0 && (
             <div className="inline-flex items-center gap-1 rounded-xl border border-border-subtle bg-surface p-1">
               <button

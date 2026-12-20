@@ -30,7 +30,9 @@ import {
   useUpdateProfile,
 } from '@/api/auth';
 import { ApiError } from '@/api/http';
+import { useStatsOverview } from '@/api/stats';
 import { MilestonesSection } from '@/components/gamification/MilestonesSection';
+import { ShareProgressButton } from '@/components/insights/ShareProgressButton';
 import {
   AVATAR_COLOR_STYLES,
   Button,
@@ -70,6 +72,7 @@ export function ProfilePage() {
   const deleteAccountMutation = useDeleteAccount();
   const logoutMutation = useLogout();
   const sessionsQuery = useAuthSessions();
+  const overviewStatsQuery = useStatsOverview('month', 6, 0);
   const revokeSessionMutation = useRevokeSession();
   const revokeOtherSessionsMutation = useRevokeOtherSessions();
 
@@ -245,11 +248,22 @@ export function ProfilePage() {
 
   return (
     <div className="w-full space-y-5">
-      <div>
-        <h1 className="text-headline-lg text-text-primary">Hồ sơ cá nhân</h1>
-        <p className="mt-1 text-sm text-text-secondary">
-          Tùy chỉnh ảnh đại diện, tên hiển thị và bảo mật tài khoản của bạn.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-headline-lg text-text-primary">Hồ sơ cá nhân</h1>
+          <p className="mt-1 text-sm text-text-secondary">
+            Tùy chỉnh ảnh đại diện, tên hiển thị và bảo mật tài khoản của bạn.
+          </p>
+        </div>
+        {overviewStatsQuery.data && (
+          <ShareProgressButton
+            displayName={displayName.trim() || user?.displayName || 'Bạn'}
+            completionRate={overviewStatsQuery.data.summary.completionRate}
+            bestStreak={overviewStatsQuery.data.summary.longestStreak}
+            totalCheckins={overviewStatsQuery.data.summary.totalCompletedCheckins}
+            periodLabel={overviewStatsQuery.data.period.label}
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">

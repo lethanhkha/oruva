@@ -19,7 +19,12 @@ import {
   Sun,
   Sunrise,
 } from 'lucide-react';
-import type { HabitColorToken, HabitIconName, HabitTimeOfDay } from '@oruva/shared';
+import type {
+  HabitCategory,
+  HabitColorToken,
+  HabitIconName,
+  HabitTimeOfDay,
+} from '@oruva/shared';
 
 export const HABIT_COLOR_META: Record<
   HabitColorToken,
@@ -111,6 +116,15 @@ export const HABIT_TIME_OF_DAY_META: Record<
   afternoon: { label: 'Buổi chiều', shortLabel: 'Chiều', icon: Sun },
   evening: { label: 'Buổi tối', shortLabel: 'Tối', icon: Moon },
   anytime: { label: 'Bất kỳ lúc nào', shortLabel: 'Bất kỳ', icon: Clock },
+};
+
+export const HABIT_CATEGORY_META: Record<HabitCategory, { label: string }> = {
+  general: { label: 'Tổng quát' },
+  health: { label: 'Sức khỏe' },
+  mind: { label: 'Tâm trí' },
+  learning: { label: 'Học tập' },
+  productivity: { label: 'Năng suất' },
+  finance: { label: 'Tài chính' },
 };
 
 export function formatScheduleLabel(days: number[]): string {

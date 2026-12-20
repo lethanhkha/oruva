@@ -15,7 +15,13 @@ export function QuickTemplateChips() {
     if (creatingId) return;
     setCreatingId(template.id);
     try {
-      await createHabit.mutateAsync(template.payload);
+      await createHabit.mutateAsync({
+        ...template.payload,
+        frequencyType: 'specific_days',
+        weeklyTarget: null,
+        goalDirection: 'at_least',
+        category: 'general',
+      });
       showToast({
         tone: 'success',
         message: `Đã thêm nhanh "${template.payload.name}".`,

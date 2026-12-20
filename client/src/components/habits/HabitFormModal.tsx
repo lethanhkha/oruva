@@ -1,10 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   createHabitSchema,
+  HABIT_CATEGORIES,
   HABIT_COLOR_TOKENS,
   HABIT_ICON_NAMES,
   updateHabitSchema,
+  type HabitCategory,
   type HabitColorToken,
+  type HabitFrequencyType,
+  type HabitGoalDirection,
   type HabitIconName,
   type HabitTimeOfDay,
   type HabitType,
@@ -17,6 +21,7 @@ import { Button, Input, Modal, Tooltip, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import {
   formatViNumber,
+  HABIT_CATEGORY_META,
   HABIT_COLOR_META,
   HABIT_ICON_MAP,
   HABIT_TIME_OF_DAY_META,
@@ -49,6 +54,10 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
   const [unit, setUnit] = useState('ml');
   const [stepValue, setStepValue] = useState('250');
   const [scheduleDays, setScheduleDays] = useState<number[]>([1, 2, 3, 4, 5, 6, 7]);
+  const [frequencyType, setFrequencyType] = useState<HabitFrequencyType>('specific_days');
+  const [weeklyTarget, setWeeklyTarget] = useState<number>(3);
+  const [goalDirection, setGoalDirection] = useState<HabitGoalDirection>('at_least');
+  const [category, setCategory] = useState<HabitCategory>('general');
   const [timeOfDay, setTimeOfDay] = useState<HabitTimeOfDay>('anytime');
   const [reminderTime, setReminderTime] = useState<string>('');
   const [colorToken, setColorToken] = useState<HabitColorToken>('emerald');
@@ -66,6 +75,10 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
       setUnit(editingHabit.unit ?? '');
       setStepValue(String(editingHabit.stepValue));
       setScheduleDays([...editingHabit.scheduleDays]);
+      setFrequencyType(editingHabit.frequencyType ?? 'specific_days');
+      setWeeklyTarget(editingHabit.weeklyTarget ?? 3);
+      setGoalDirection(editingHabit.goalDirection ?? 'at_least');
+      setCategory(editingHabit.category ?? 'general');
       setTimeOfDay(editingHabit.timeOfDay);
       setReminderTime(editingHabit.reminderTime ?? '');
       setColorToken(editingHabit.colorToken);
@@ -78,6 +91,10 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
       setUnit('ml');
       setStepValue('250');
       setScheduleDays([1, 2, 3, 4, 5, 6, 7]);
+      setFrequencyType('specific_days');
+      setWeeklyTarget(3);
+      setGoalDirection('at_least');
+      setCategory('general');
       setTimeOfDay('anytime');
       setReminderTime('');
       setColorToken('emerald');
@@ -110,6 +127,10 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
         name,
         description: description.trim() || null,
         scheduleDays,
+        frequencyType,
+        weeklyTarget: frequencyType === 'weekly_target' ? weeklyTarget : null,
+        goalDirection: editingHabit.type === 'measurable' ? goalDirection : 'at_least',
+        category,
         timeOfDay,
         reminderTime: reminderTime.trim() || null,
         colorToken,
@@ -162,6 +183,10 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
           }
         : {}),
       scheduleDays,
+      frequencyType,
+      weeklyTarget: frequencyType === 'weekly_target' ? weeklyTarget : null,
+      goalDirection: type === 'measurable' ? goalDirection : 'at_least',
+      category,
       timeOfDay,
       reminderTime: reminderTime.trim() || null,
       colorToken,
@@ -304,7 +329,44 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
 
         {/* Measurable Fields */}
         {type === 'measurable' && (
-          <div className="space-y-2">
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-text-secondary">
+                Kiểu mục tiêu số lượng
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Kiểu mục tiêu số lượng"
+                className="grid grid-cols-2 gap-1.5 rounded-xl bg-surface-muted p-1"
+              >
+                {(
+                  [
+                    { value: 'at_least', label: 'Đạt tối thiểu (≥)' },
+                    { value: 'at_most', label: 'Giới hạn tối đa (≤)' },
+                  ] as const
+                ).map((opt) => {
+                  const active = goalDirection === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setGoalDirection(opt.value)}
+                      className={cn(
+                        'min-h-[36px] cursor-pointer rounded-lg px-2.5 text-xs font-semibold transition-colors',
+                        active
+                          ? 'bg-surface text-text-primary shadow-xs'
+                          : 'text-text-secondary hover:text-text-primary',
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <Input
                 label="Mục tiêu/ngày"
@@ -373,69 +435,150 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
           </div>
         )}
 
-        {/* Schedule Days */}
+        {/* Frequency & Schedule */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="text-sm font-medium text-text-primary">Lịch lặp theo thứ</span>
+              <span className="text-sm font-medium text-text-primary">Tần suất thực hiện</span>
               <Tooltip
                 align="start"
-                ariaLabel="Giải thích lịch lặp theo thứ"
-                content="Chỉ các thứ được chọn mới bắt buộc làm. Những ngày còn lại là ngày nghỉ — không làm đứt chuỗi của bạn."
+                ariaLabel="Giải thích tần suất thực hiện"
+                content="Chọn 'Ngày cố định' để lặp theo thứ cụ thể, hoặc 'Mục tiêu tuần' (vd: 3 ngày/tuần) để linh hoạt chọn ngày bất kỳ trong tuần."
               />
             </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setScheduleDays([1, 2, 3, 4, 5, 6, 7])}
-                className="cursor-pointer rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
-              >
-                Hàng ngày
-              </button>
-              <button
-                type="button"
-                onClick={() => setScheduleDays([1, 2, 3, 4, 5])}
-                className="cursor-pointer rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
-              >
-                T2 – T6
-              </button>
-              <button
-                type="button"
-                onClick={() => setScheduleDays([6, 7])}
-                className="cursor-pointer rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
-              >
-                Cuối tuần
-              </button>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-muted p-1">
+              {(
+                [
+                  { value: 'specific_days', label: 'Ngày cố định' },
+                  { value: 'weekly_target', label: 'Mục tiêu tuần' },
+                ] as const
+              ).map((opt) => {
+                const active = frequencyType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setFrequencyType(opt.value)}
+                    className={cn(
+                      'cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors',
+                      active
+                        ? 'bg-surface text-text-primary shadow-xs'
+                        : 'text-text-secondary hover:text-text-primary',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1.5">
-            {WEEKDAY_OPTIONS.map((day) => {
-              const selected = scheduleDays.includes(day.value);
+          {frequencyType === 'weekly_target' ? (
+            <div className="space-y-2 rounded-xl border border-border-subtle bg-surface-muted/50 p-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-text-primary">Số ngày hoàn thành mỗi tuần</span>
+                <span className="font-stat font-semibold text-accent-text">
+                  {weeklyTarget} ngày / tuần
+                </span>
+              </div>
+              <div className="grid grid-cols-7 gap-1.5">
+                {[1, 2, 3, 4, 5, 6, 7].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setWeeklyTarget(num)}
+                    className={cn(
+                      'flex min-h-[40px] cursor-pointer items-center justify-center rounded-xl border font-stat text-xs font-semibold transition-colors',
+                      weeklyTarget === num
+                        ? 'border-accent bg-accent text-accent-on'
+                        : 'border-border-subtle bg-surface text-text-secondary hover:border-border-strong',
+                    )}
+                  >
+                    {num}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setScheduleDays([1, 2, 3, 4, 5, 6, 7])}
+                  className="cursor-pointer rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
+                >
+                  Hàng ngày
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScheduleDays([1, 2, 3, 4, 5])}
+                  className="cursor-pointer rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
+                >
+                  T2 – T6
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScheduleDays([6, 7])}
+                  className="cursor-pointer rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
+                >
+                  Cuối tuần
+                </button>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1.5">
+                {WEEKDAY_OPTIONS.map((day) => {
+                  const selected = scheduleDays.includes(day.value);
+                  return (
+                    <button
+                      key={day.value}
+                      type="button"
+                      aria-label={day.full}
+                      aria-pressed={selected}
+                      onClick={() => toggleDay(day.value)}
+                      className={cn(
+                        'flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border text-xs font-semibold transition-colors',
+                        selected
+                          ? 'border-accent bg-accent text-accent-on'
+                          : 'border-border-subtle bg-surface text-text-secondary hover:border-border-hover hover:text-text-primary',
+                      )}
+                    >
+                      {day.short}
+                    </button>
+                  );
+                })}
+              </div>
+              {errors.scheduleDays && (
+                <p className="text-xs font-medium text-danger" role="alert">
+                  {errors.scheduleDays}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Category */}
+        <div className="space-y-2">
+          <span className="block text-sm font-medium text-text-primary">Nhóm thói quen</span>
+          <div className="flex flex-wrap gap-1.5">
+            {HABIT_CATEGORIES.map((cat) => {
+              const active = category === cat;
               return (
                 <button
-                  key={day.value}
+                  key={cat}
                   type="button"
-                  aria-label={day.full}
-                  aria-pressed={selected}
-                  onClick={() => toggleDay(day.value)}
+                  onClick={() => setCategory(cat)}
                   className={cn(
-                    'flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border text-xs font-semibold transition-colors',
-                    selected
-                      ? 'border-accent bg-accent text-accent-on'
-                      : 'border-border-subtle bg-surface text-text-secondary hover:border-border-hover hover:text-text-primary',
+                    'cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                    active
+                      ? 'border-accent bg-accent-soft text-accent-text'
+                      : 'border-border-subtle bg-surface-muted/50 text-text-secondary hover:border-border-strong',
                   )}
                 >
-                  {day.short}
+                  {HABIT_CATEGORY_META[cat].label}
                 </button>
               );
             })}
           </div>
-          {errors.scheduleDays && (
-            <p className="text-xs font-medium text-danger" role="alert">
-              {errors.scheduleDays}
-            </p>
-          )}
         </div>
 
         {/* Time of Day */}

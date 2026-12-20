@@ -1,16 +1,20 @@
+import { useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
   Bot,
   CalendarClock,
+  Check,
   CheckCircle2,
   Lightbulb,
   RefreshCw,
   Sparkles,
   TrendingDown,
   TrendingUp,
+  Wand2,
 } from 'lucide-react';
-import type { AiCoachPriority } from '@oruva/shared';
+import type { AiCoachPriority, AiCoachSuggestionDto, UpdateHabitInput } from '@oruva/shared';
+import { useHabits, useUpdateHabit } from '@/api/habits';
 import { ApiError } from '@/api/http';
 import { useAiCoachReport, useRefreshAiCoach } from '@/api/stats';
 import { Button, Card, Skeleton, Tooltip, useToast } from '@/components/ui';
@@ -38,7 +42,64 @@ export function AiHabitCoachCard() {
   const { showToast } = useToast();
   const reportQuery = useAiCoachReport(21);
   const refreshMutation = useRefreshAiCoach(21);
+  const activeHabitsQuery = useHabits(false);
+  const updateHabitMutation = useUpdateHabit();
+  const [appliedIndices, setAppliedIndices] = useState<number[]>([]);
+  const [applyingIdx, setApplyingIdx] = useState<number | null>(null);
   const data = reportQuery.data;
+
+  const handleApplyAction = async (idx: number, suggestion: AiCoachSuggestionDto) => {
+    if (!suggestion.action || !suggestion.habitName) return;
+    const targetHabit = (activeHabitsQuery.data ?? []).find(
+      (h) => h.name.trim().toLowerCase() === suggestion.habitName!.trim().toLowerCase(),
+    );
+    if (!targetHabit) {
+      showToast({
+        tone: 'error',
+        message: `Không tìm thấy thói quen "${suggestion.habitName}" để áp dụng tự động.`,
+      });
+      return;
+    }
+
+    const patch: UpdateHabitInput = {};
+    if (suggestion.action.type === 'adjust_target' && suggestion.action.targetValue) {
+      patch.targetValue = suggestion.action.targetValue;
+    } else if (suggestion.action.type === 'change_time_of_day' && suggestion.action.timeOfDay) {
+      patch.timeOfDay = suggestion.action.timeOfDay;
+    } else if (
+      suggestion.action.type === 'switch_to_weekly_target' &&
+      suggestion.action.weeklyTarget
+    ) {
+      patch.frequencyType = 'weekly_target';
+      patch.weeklyTarget = suggestion.action.weeklyTarget;
+    } else if (
+      (suggestion.action.type === 'add_schedule_day' ||
+        suggestion.action.type === 'remove_schedule_day') &&
+      suggestion.action.scheduleDays
+    ) {
+      patch.frequencyType = 'specific_days';
+      patch.scheduleDays = suggestion.action.scheduleDays;
+    }
+
+    if (Object.keys(patch).length === 0) return;
+
+    setApplyingIdx(idx);
+    try {
+      await updateHabitMutation.mutateAsync({ id: targetHabit.id, data: patch });
+      setAppliedIndices((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
+      showToast({
+        tone: 'success',
+        message: `Đã áp dụng đề xuất cho "${targetHabit.name}".`,
+      });
+    } catch (err) {
+      showToast({
+        tone: 'error',
+        message: err instanceof ApiError ? err.message : 'Không thể áp dụng đề xuất.',
+      });
+    } finally {
+      setApplyingIdx(null);
+    }
+  };
 
   const handleRefresh = async () => {
     try {
@@ -297,6 +358,29 @@ export function AiHabitCoachCard() {
                       <p className="mt-1.5 text-xs leading-relaxed text-text-secondary">
                         {suggestion.detail}
                       </p>
+                      {suggestion.action && suggestion.habitName && (
+                        <div className="mt-2.5 flex justify-end">
+                          <Button
+                            variant={appliedIndices.includes(idx) ? 'ghost' : 'secondary'}
+                            size="sm"
+                            loading={applyingIdx === idx}
+                            disabled={appliedIndices.includes(idx)}
+                            onClick={() => void handleApplyAction(idx, suggestion)}
+                          >
+                            {appliedIndices.includes(idx) ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-accent" strokeWidth={2} />
+                                <span>Đã áp dụng</span>
+                              </>
+                            ) : (
+                              <>
+                                <Wand2 className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} />
+                                <span>{suggestion.action.label}</span>
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

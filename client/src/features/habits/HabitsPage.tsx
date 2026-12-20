@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -10,12 +10,15 @@ import {
   BarChart3,
   CalendarDays,
   Flame,
+  GripVertical,
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Trash2,
+  X,
 } from 'lucide-react';
-import type { HabitWithStreakDto } from '@oruva/shared';
+import { HABIT_CATEGORIES, type HabitCategory, type HabitWithStreakDto } from '@oruva/shared';
 import { useArchiveHabit, useDeleteHabit, useHabits, useReorderHabits } from '@/api/habits';
 import { ApiError } from '@/api/http';
 import { QuickTemplateChips } from '@/components/habits/QuickTemplateChips';
@@ -24,6 +27,7 @@ import { cn } from '@/lib/cn';
 import {
   formatScheduleLabel,
   formatViNumber,
+  HABIT_CATEGORY_META,
   HABIT_COLOR_META,
   HABIT_ICON_MAP,
   HABIT_TIME_OF_DAY_META,
@@ -37,6 +41,10 @@ export interface HabitsPageProps {
 
 export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) {
   const [tab, setTab] = useState<'active' | 'archived'>('active');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<'all' | HabitCategory>('all');
+  const [draggedHabitId, setDraggedHabitId] = useState<string | null>(null);
+  const [dragOverHabitId, setDragOverHabitId] = useState<string | null>(null);
   const [deletingHabit, setDeletingHabit] = useState<HabitWithStreakDto | null>(null);
   const { showToast } = useToast();
 
@@ -47,7 +55,53 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
   const reorderMutation = useReorderHabits();
 
   const currentQuery = tab === 'active' ? activeQuery : archivedQuery;
-  const habits = currentQuery.data ?? [];
+  const habits = useMemo(() => currentQuery.data ?? [], [currentQuery.data]);
+  const isFiltered = searchQuery.trim().length > 0 || selectedCategory !== 'all';
+
+  const filteredHabits = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return habits.filter((habit) => {
+      if (selectedCategory !== 'all' && habit.category !== selectedCategory) {
+        return false;
+      }
+      if (q) {
+        const matchName = habit.name.toLowerCase().includes(q);
+        const matchDesc = habit.description?.toLowerCase().includes(q) ?? false;
+        return matchName || matchDesc;
+      }
+      return true;
+    });
+  }, [habits, searchQuery, selectedCategory]);
+
+  const handleDropReorder = async (targetHabitId: string) => {
+    if (!draggedHabitId || draggedHabitId === targetHabitId || isFiltered || tab !== 'active') {
+      setDraggedHabitId(null);
+      setDragOverHabitId(null);
+      return;
+    }
+    const fromIndex = habits.findIndex((h) => h.id === draggedHabitId);
+    const toIndex = habits.findIndex((h) => h.id === targetHabitId);
+    setDraggedHabitId(null);
+    setDragOverHabitId(null);
+    if (fromIndex === -1 || toIndex === -1) return;
+
+    const nextOrder = [...habits];
+    const [moved] = nextOrder.splice(fromIndex, 1);
+    if (!moved) return;
+    nextOrder.splice(toIndex, 0, moved);
+
+    try {
+      await reorderMutation.mutateAsync(nextOrder.map((h) => h.id));
+    } catch (err) {
+      showToast({
+        tone: 'error',
+        message:
+          err instanceof ApiError
+            ? err.message
+            : 'Không thể cập nhật thứ tự thói quen. Vui lòng thử lại.',
+      });
+    }
+  };
 
   const handleMoveHabit = async (index: number, direction: -1 | 1) => {
     const targetIndex = index + direction;
@@ -292,27 +346,141 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
         </Card>
       )}
 
+      {/* Search & Category Filters */}
+      {!currentQuery.isPending && !currentQuery.isError && habits.length > 0 && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 sm:max-w-xs">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm thói quen..."
+              aria-label="Tìm thói quen"
+              className="min-h-[40px] w-full rounded-xl border border-border-subtle bg-surface py-2 pr-8 pl-9 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Xóa từ khóa tìm kiếm"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-text-muted hover:text-text-primary"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('all')}
+              className={cn(
+                'cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                selectedCategory === 'all'
+                  ? 'border-accent bg-accent-soft text-accent-text'
+                  : 'border-border-subtle bg-surface text-text-secondary hover:border-border-hover',
+              )}
+            >
+              Tất cả
+            </button>
+            {HABIT_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={cn(
+                  'cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                  selectedCategory === cat
+                    ? 'border-accent bg-accent-soft text-accent-text'
+                    : 'border-border-subtle bg-surface text-text-secondary hover:border-border-hover',
+                )}
+              >
+                {HABIT_CATEGORY_META[cat].label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 4. Populated List (3 columns on wide Desktop) */}
       {!currentQuery.isPending && !currentQuery.isError && habits.length > 0 && (
+        filteredHabits.length === 0 ? (
+          <Card className="px-6 py-10 text-center">
+            <p className="text-sm font-medium text-text-primary">
+              Không tìm thấy thói quen nào khớp với bộ lọc hiện tại.
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-3"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('all');
+              }}
+            >
+              Đặt lại bộ lọc
+            </Button>
+          </Card>
+        ) : (
         <motion.div
-          key={tab}
+          key={`${tab}-${selectedCategory}`}
           variants={STAGGER_CONTAINER}
           initial="hidden"
           animate="visible"
           className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
-          {habits.map((habit, index) => {
+          {filteredHabits.map((habit, index) => {
             const colorMeta = HABIT_COLOR_META[habit.colorToken];
             const Icon = HABIT_ICON_MAP[habit.iconName].icon;
             const timeMeta = HABIT_TIME_OF_DAY_META[habit.timeOfDay];
             const TimeIcon = timeMeta.icon;
             const unitSuffix = habit.unit ? ` ${habit.unit}` : '';
+            const canDragReorder = tab === 'active' && !isFiltered && habits.length > 1;
 
             return (
-              <motion.div key={habit.id} variants={STAGGER_ITEM}>
+              <motion.div
+                key={habit.id}
+                variants={STAGGER_ITEM}
+                draggable={canDragReorder}
+                onDragStart={() => setDraggedHabitId(habit.id)}
+                onDragOver={(e) => {
+                  if (!canDragReorder) return;
+                  e.preventDefault();
+                  if (dragOverHabitId !== habit.id) setDragOverHabitId(habit.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverHabitId === habit.id) setDragOverHabitId(null);
+                }}
+                onDrop={(e) => {
+                  if (!canDragReorder) return;
+                  e.preventDefault();
+                  void handleDropReorder(habit.id);
+                }}
+                onDragEnd={() => {
+                  setDraggedHabitId(null);
+                  setDragOverHabitId(null);
+                }}
+                className={cn(
+                  draggedHabitId === habit.id && 'opacity-50',
+                  dragOverHabitId === habit.id && 'ring-2 ring-accent rounded-2xl',
+                )}
+              >
                 <Card interactive className="flex h-full flex-col justify-between gap-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
+                    {canDragReorder && (
+                      <span
+                        title="Kéo thả để sắp xếp thứ tự"
+                        className="mt-2.5 hidden cursor-grab text-text-muted sm:inline-flex"
+                      >
+                        <GripVertical className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      </span>
+                    )}
                     <span
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
                       style={{ backgroundColor: colorMeta.softBg, color: colorMeta.cssVar }}
@@ -334,13 +502,20 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
                       )}
                       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                         <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-text-secondary">
-                          {formatScheduleLabel(habit.scheduleDays)}
+                          {habit.frequencyType === 'weekly_target' && habit.weeklyTarget
+                            ? `${habit.weeklyTarget} ngày/tuần`
+                            : formatScheduleLabel(habit.scheduleDays)}
                         </span>
                         <span className="font-stat rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-text-secondary">
                           {habit.type === 'measurable'
-                            ? `${formatViNumber(habit.targetValue)}${unitSuffix} (mỗi lần +${formatViNumber(habit.stepValue)})`
+                            ? `${habit.goalDirection === 'at_most' ? '≤ ' : ''}${formatViNumber(habit.targetValue)}${unitSuffix} (mỗi lần +${formatViNumber(habit.stepValue)})`
                             : 'Đánh dấu xong'}
                         </span>
+                        {habit.category && habit.category !== 'general' && (
+                          <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-text-secondary">
+                            {HABIT_CATEGORY_META[habit.category].label}
+                          </span>
+                        )}
                         {habit.timeOfDay !== 'anytime' && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 font-medium text-accent">
                             <TimeIcon className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
@@ -371,7 +546,7 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
                   <div className="flex items-center gap-1">
                     {tab === 'active' ? (
                       <>
-                        {habits.length > 1 && (
+                        {canDragReorder && (
                           <>
                             <Button
                               variant="ghost"
@@ -449,6 +624,7 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
             );
           })}
         </motion.div>
+        )
       )}
 
       {/* Permanent Delete Confirmation Modal */}

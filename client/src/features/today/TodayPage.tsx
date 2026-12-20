@@ -25,6 +25,7 @@ import { useStatsOverview } from '@/api/stats';
 import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
 import { QuickTemplateChips } from '@/components/habits/QuickTemplateChips';
 import { TodayHabitCard } from '@/components/habits/TodayHabitCard';
+import { OnboardingWizardModal } from '@/components/onboarding/OnboardingWizardModal';
 import { Button, Card, Skeleton, Tooltip, useToast } from '@/components/ui';
 import { useTodayDate } from '@/hooks/useTodayDate';
 import { cn } from '@/lib/cn';
@@ -99,9 +100,57 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
     }
   }, [todayDate, selectedDate]);
   const [showOtherHabits, setShowOtherHabits] = useState(false);
+  const [onboardingClosed, setOnboardingClosed] = useState(false);
 
   const todayQuery = useToday(selectedDate);
   const miniStatsQuery = useStatsOverview('week', 2);
+
+  const shouldShowOnboarding = useMemo(() => {
+    if (onboardingClosed || !user || todayQuery.isPending || !todayQuery.data) return false;
+    if (todayQuery.data.totalActiveHabits > 0) return false;
+    try {
+      return localStorage.getItem(`oruva:onboarding-dismissed:${user.id}`) !== '1';
+    } catch {
+      return true;
+    }
+  }, [onboardingClosed, user, todayQuery.isPending, todayQuery.data]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) return;
+
+      if (event.key === 'n' || event.key === 'N') {
+        event.preventDefault();
+        onOpenCreateModal();
+      } else if (event.key === 't' || event.key === 'T') {
+        event.preventDefault();
+        setSelectedDate(todayDate);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        setSelectedDate((prev) => addDaysToDateString(prev, -1));
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        setSelectedDate((prev) => {
+          const next = addDaysToDateString(prev, 1);
+          return next <= todayDate ? next : prev;
+        });
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onOpenCreateModal, todayDate]);
 
   const miniHeatmapCells = useMemo<HeatmapCellItem[]>(() => {
     const raw = miniStatsQuery.data?.heatmap ?? [];
@@ -140,11 +189,36 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
   const isViewingToday = selectedDate === todayDate;
 
   const handleUpdateValue = (habitId: string, nextValue: number) => {
-    upsertLog.mutate({
-      habitId,
-      date: selectedDate,
-      value: nextValue,
-    });
+    const allItems = [...(todayQuery.data?.scheduledHabits ?? []), ...(todayQuery.data?.otherHabits ?? [])];
+    const targetItem = allItems.find((item) => item.habit.id === habitId);
+    const previousValue = targetItem?.log.value ?? 0;
+    const targetDateForUndo = selectedDate;
+
+    upsertLog.mutate(
+      {
+        habitId,
+        date: targetDateForUndo,
+        value: nextValue,
+      },
+      {
+        onSuccess: () => {
+          if (targetItem) {
+            showToast({
+              tone: 'info',
+              message: `Đã cập nhật "${targetItem.habit.name}".`,
+              actionLabel: 'Hoàn tác',
+              onAction: () => {
+                upsertLog.mutate({
+                  habitId,
+                  date: targetDateForUndo,
+                  value: previousValue,
+                });
+              },
+            });
+          }
+        },
+      },
+    );
   };
 
   const handleUpdateNote = (habitId: string, currentValue: number, nextNote: string | null) => {
@@ -696,6 +770,15 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
           </Card>
         </aside>
       </div>
+
+      {user && (
+        <OnboardingWizardModal
+          open={shouldShowOnboarding}
+          userId={user.id}
+          displayName={user.displayName}
+          onClose={() => setOnboardingClosed(true)}
+        />
+      )}
     </div>
   );
 }
