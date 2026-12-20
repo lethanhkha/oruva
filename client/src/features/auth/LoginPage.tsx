@@ -1,21 +1,26 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { loginSchema } from '@oruva/shared';
 import { useLogin } from '@/api/auth';
 import { ApiError } from '@/api/http';
 import { Button, Input } from '@/components/ui';
 import { AuthLayout } from './AuthLayout';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const oauthError = searchParams.get('error') === 'oauth_failed';
   const loginMutation = useLogin();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(() =>
+    oauthError ? 'Đăng nhập bằng Google không thành công. Vui lòng thử lại.' : null,
+  );
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -71,7 +76,11 @@ export function LoginPage() {
             role="alert"
             className="flex items-start gap-2.5 rounded-xl bg-danger-soft px-3.5 py-3 text-sm text-danger"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>{formError}</span>
           </div>
         )}
@@ -99,7 +108,8 @@ export function LoginPage() {
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
-              if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+              if (fieldErrors.password)
+                setFieldErrors((prev) => ({ ...prev, password: undefined }));
             }}
             error={fieldErrors.password}
             disabled={loginMutation.isPending}
@@ -119,6 +129,12 @@ export function LoginPage() {
           </button>
         </div>
 
+        <div className="flex justify-end">
+          <Link to="/forgot-password" className="text-xs font-semibold text-accent hover:underline">
+            Quên mật khẩu?
+          </Link>
+        </div>
+
         <Button
           type="submit"
           variant="primary"
@@ -128,6 +144,8 @@ export function LoginPage() {
         >
           {loginMutation.isPending ? 'Đang đăng nhập...' : 'Đăng nhập'}
         </Button>
+
+        <GoogleSignInButton />
       </form>
     </AuthLayout>
   );

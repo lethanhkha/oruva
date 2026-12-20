@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -6,19 +6,21 @@ import {
   BookOpen,
   CalendarCheck2,
   ListChecks,
+  MailWarning,
   Moon,
   Plus,
   Settings,
   Sun,
+  X,
 } from 'lucide-react';
-import { useAuthUser, useUpdateProfile } from '@/api/auth';
+import { useAuthUser, useResendVerification, useUpdateProfile } from '@/api/auth';
 import { OfflineSyncBadge } from '@/components/layout/OfflineSyncBadge';
 import { ProfileMenu } from '@/components/layout/ProfileMenu';
-import { Button } from '@/components/ui';
+import { Button, useToast } from '@/components/ui';
 import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/cn';
-import { SPRING_NAV } from '@/lib/motion';
+import { SPRING_NAV } from '@/lib/motionConfig';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Hôm nay', icon: CalendarCheck2, end: true },
@@ -66,8 +68,31 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
   const { resolvedTheme, setPreference } = useTheme();
   const { data: user } = useAuthUser();
   const updateProfile = useUpdateProfile();
+  const resendVerification = useResendVerification();
+  const { showToast } = useToast();
+  const [verifyBannerDismissed, setVerifyBannerDismissed] = useState(false);
   const { isOnline, pendingCount, isSyncing, syncNow } = useOfflineSync(Boolean(user));
   const isDark = resolvedTheme === 'dark';
+
+  const handleResendVerification = async () => {
+    try {
+      const res = await resendVerification.mutateAsync();
+      showToast({
+        tone: 'success',
+        message: res.alreadyVerified
+          ? 'Email của bạn đã được xác thực.'
+          : 'Đã gửi lại email xác thực. Vui lòng kiểm tra hộp thư.',
+      });
+      if (res.alreadyVerified) {
+        setVerifyBannerDismissed(true);
+      }
+    } catch {
+      showToast({
+        tone: 'error',
+        message: 'Không thể gửi lại email xác thực lúc này. Vui lòng thử lại sau.',
+      });
+    }
+  };
 
   const handleQuickToggleTheme = () => {
     const next = isDark ? 'light' : 'dark';
@@ -273,6 +298,39 @@ export function AppShell({ children, onCreateHabit }: AppShellProps) {
         </header>
 
         <main className="mx-auto w-full max-w-[1380px] px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:py-6 xl:px-10">
+          {user && !user.emailVerified && !verifyBannerDismissed && (
+            <div className="mb-4 flex flex-col gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5">
+                <MailWarning
+                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <p className="text-xs leading-relaxed text-text-primary sm:text-sm">
+                  Email <span className="font-semibold">{user.email}</span> chưa được xác thực. Hãy
+                  kiểm tra hộp thư để bảo vệ khả năng khôi phục tài khoản.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={resendVerification.isPending}
+                  onClick={() => void handleResendVerification()}
+                >
+                  Gửi lại email
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setVerifyBannerDismissed(true)}
+                  aria-label="Ẩn thông báo xác thực email"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-text-muted hover:bg-surface-muted hover:text-text-primary"
+                >
+                  <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
           {children}
         </main>
       </div>

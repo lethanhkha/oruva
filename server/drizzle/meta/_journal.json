@@ -50,6 +50,20 @@
       "when": 1797228645427,
       "tag": "0006_smooth_shadowcat",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797592822189,
+      "tag": "0007_lyrical_rawhide_kid",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797752790514,
+      "tag": "0008_flawless_stingray",
+      "breakpoints": true
     }
   ]
 }

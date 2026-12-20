@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
+  AlertTriangle,
   KeyRound,
   LogOut,
   Monitor,
@@ -9,6 +10,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Trash2,
   User,
 } from 'lucide-react';
 import {
@@ -21,6 +23,7 @@ import {
   useAuthSessions,
   useAuthUser,
   useChangePassword,
+  useDeleteAccount,
   useLogout,
   useRevokeOtherSessions,
   useRevokeSession,
@@ -33,13 +36,14 @@ import {
   Button,
   Card,
   Input,
+  Modal,
   Skeleton,
   UserAvatar,
   useToast,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { parseUserAgent } from '@/lib/deviceLabel';
-import { SPRING_TACTILE } from '@/lib/motion';
+import { SPRING_TACTILE } from '@/lib/motionConfig';
 
 const AVATAR_EMOJIS = [
   '🌱',
@@ -63,18 +67,21 @@ export function ProfilePage() {
 
   const updateProfileMutation = useUpdateProfile();
   const changePasswordMutation = useChangePassword();
+  const deleteAccountMutation = useDeleteAccount();
   const logoutMutation = useLogout();
   const sessionsQuery = useAuthSessions();
   const revokeSessionMutation = useRevokeSession();
   const revokeOtherSessionsMutation = useRevokeOtherSessions();
 
   const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmEmail, setDeleteConfirmEmail] = useState('');
+  const [deleteError, setDeleteError] = useState<string | undefined>();
 
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [displayNameError, setDisplayNameError] = useState<string | undefined>();
-  const [avatarColor, setAvatarColor] = useState<AvatarColorToken>(
-    user?.avatarColor ?? 'emerald',
-  );
+  const [avatarColor, setAvatarColor] = useState<AvatarColorToken>(user?.avatarColor ?? 'emerald');
   const [avatarEmoji, setAvatarEmoji] = useState<string | null>(user?.avatarEmoji ?? null);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -118,9 +125,7 @@ export function ProfilePage() {
       showToast({ tone: 'success', message: 'Đã cập nhật hồ sơ cá nhân.' });
     } catch (error) {
       const msg =
-        error instanceof ApiError
-          ? error.message
-          : 'Không thể cập nhật hồ sơ. Vui lòng thử lại.';
+        error instanceof ApiError ? error.message : 'Không thể cập nhật hồ sơ. Vui lòng thử lại.';
       showToast({ tone: 'error', message: msg });
     }
   };
@@ -178,6 +183,28 @@ export function ProfilePage() {
       navigate('/login', { replace: true });
     } catch {
       showToast({ tone: 'error', message: 'Không thể đăng xuất. Vui lòng thử lại.' });
+    }
+  };
+
+  const handleConfirmDeleteAccount = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setDeleteError(undefined);
+
+    try {
+      await deleteAccountMutation.mutateAsync(
+        user?.hasPassword
+          ? { password: deletePassword }
+          : { confirmationEmail: deleteConfirmEmail },
+      );
+      setDeleteModalOpen(false);
+      showToast({ tone: 'info', message: 'Tài khoản của bạn đã được xóa vĩnh viễn.' });
+      navigate('/', { replace: true });
+    } catch (error) {
+      setDeleteError(
+        error instanceof ApiError
+          ? error.message
+          : 'Không thể xóa tài khoản lúc này. Vui lòng thử lại.',
+      );
     }
   };
 
@@ -258,7 +285,11 @@ export function ProfilePage() {
                 <Sparkles className="h-4 w-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span className="text-sm font-medium text-text-primary">Màu nền đại diện</span>
               </div>
-              <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Màu nền đại diện">
+              <div
+                className="flex flex-wrap gap-2.5"
+                role="radiogroup"
+                aria-label="Màu nền đại diện"
+              >
                 {AVATAR_COLOR_TOKENS.map((token) => {
                   const style = AVATAR_COLOR_STYLES[token];
                   const active = avatarColor === token;
@@ -286,7 +317,11 @@ export function ProfilePage() {
               <span className="block text-sm font-medium text-text-primary">
                 Hiển thị trên Avatar
               </span>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Biểu tượng Avatar">
+              <div
+                className="flex flex-wrap gap-2"
+                role="radiogroup"
+                aria-label="Biểu tượng Avatar"
+              >
                 <button
                   type="button"
                   role="radio"
@@ -326,7 +361,11 @@ export function ProfilePage() {
             </div>
 
             {/* Form Tên hiển thị & Email */}
-            <form onSubmit={handleSaveProfile} className="space-y-4 border-t border-border-subtle pt-4" noValidate>
+            <form
+              onSubmit={handleSaveProfile}
+              className="space-y-4 border-t border-border-subtle pt-4"
+              noValidate
+            >
               <div className="flex items-center gap-2">
                 <User className="h-4 w-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <h3 className="text-sm font-semibold text-text-primary">Thông tin cơ bản</h3>
@@ -365,80 +404,97 @@ export function ProfilePage() {
 
         {/* Cột phải (5/12): Bảo mật & Phiên đăng nhập */}
         <div className="space-y-5 lg:col-span-5">
-          <Card padding="lg" className="space-y-4">
-            <div className="flex items-center gap-2.5">
-              <KeyRound className="h-5 w-5 text-accent" strokeWidth={1.75} aria-hidden="true" />
-              <div>
-                <h2 className="text-headline-md text-text-primary">Đổi mật khẩu</h2>
-                <p className="text-xs text-text-secondary">
-                  Các thiết bị khác sẽ tự động được đăng xuất để đảm bảo an toàn.
-                </p>
+          {user?.hasPassword ? (
+            <Card padding="lg" className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <KeyRound className="h-5 w-5 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <div>
+                  <h2 className="text-headline-md text-text-primary">Đổi mật khẩu</h2>
+                  <p className="text-xs text-text-secondary">
+                    Các thiết bị khác sẽ tự động được đăng xuất để đảm bảo an toàn.
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <form onSubmit={handleChangePassword} className="space-y-3.5" noValidate>
-              <Input
-                label="Mật khẩu hiện tại"
-                type="password"
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => {
-                  setCurrentPassword(e.target.value);
-                  if (passwordErrors.currentPassword) {
-                    setPasswordErrors((prev) => ({ ...prev, currentPassword: undefined }));
-                  }
-                }}
-                error={passwordErrors.currentPassword}
-              />
-
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              <form onSubmit={handleChangePassword} className="space-y-3.5" noValidate>
                 <Input
-                  label="Mật khẩu mới"
+                  label="Mật khẩu hiện tại"
                   type="password"
-                  autoComplete="new-password"
-                  placeholder="Tối thiểu 8 ký tự"
-                  value={newPassword}
+                  autoComplete="current-password"
+                  value={currentPassword}
                   onChange={(e) => {
-                    setNewPassword(e.target.value);
-                    if (passwordErrors.newPassword) {
-                      setPasswordErrors((prev) => ({ ...prev, newPassword: undefined }));
+                    setCurrentPassword(e.target.value);
+                    if (passwordErrors.currentPassword) {
+                      setPasswordErrors((prev) => ({ ...prev, currentPassword: undefined }));
                     }
                   }}
-                  error={passwordErrors.newPassword}
+                  error={passwordErrors.currentPassword}
                 />
 
-                <Input
-                  label="Nhập lại mật khẩu"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value);
-                    if (passwordErrors.confirmPassword) {
-                      setPasswordErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-                    }
-                  }}
-                  error={passwordErrors.confirmPassword}
-                />
-              </div>
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                  <Input
+                    label="Mật khẩu mới"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Tối thiểu 8 ký tự"
+                    value={newPassword}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      if (passwordErrors.newPassword) {
+                        setPasswordErrors((prev) => ({ ...prev, newPassword: undefined }));
+                      }
+                    }}
+                    error={passwordErrors.newPassword}
+                  />
 
-              <div className="flex justify-end pt-1">
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  loading={changePasswordMutation.isPending}
-                  disabled={!currentPassword || !newPassword || !confirmPassword}
-                >
-                  Cập nhật mật khẩu
-                </Button>
+                  <Input
+                    label="Nhập lại mật khẩu"
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (passwordErrors.confirmPassword) {
+                        setPasswordErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                      }
+                    }}
+                    error={passwordErrors.confirmPassword}
+                  />
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    loading={changePasswordMutation.isPending}
+                    disabled={!currentPassword || !newPassword || !confirmPassword}
+                  >
+                    Cập nhật mật khẩu
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          ) : (
+            <Card padding="lg" className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                <KeyRound className="h-5 w-5 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <h2 className="text-headline-md text-text-primary">Đăng nhập bằng Google</h2>
               </div>
-            </form>
-          </Card>
+              <p className="text-xs leading-relaxed text-text-secondary">
+                Tài khoản của bạn đang liên kết trực tiếp với Google OAuth và không sử dụng mật khẩu
+                riêng.
+              </p>
+            </Card>
+          )}
 
           <Card padding="lg" className="space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <ShieldCheck className="h-5 w-5 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <ShieldCheck
+                  className="h-5 w-5 text-accent"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
                 <div>
                   <h2 className="text-headline-md text-text-primary">Thiết bị đang đăng nhập</h2>
                   <p className="text-xs text-text-secondary">
@@ -567,8 +623,109 @@ export function ProfilePage() {
               <span>Đăng xuất</span>
             </Button>
           </Card>
+
+          <Card padding="lg" className="space-y-3 border-danger/25">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" strokeWidth={1.75} />
+              <div>
+                <h2 className="text-base font-semibold text-danger">
+                  Vùng nguy hiểm — Xóa tài khoản
+                </h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-text-secondary">
+                  Xóa vĩnh viễn tài khoản cùng toàn bộ thói quen, lịch sử check-in, chuỗi ngày và
+                  huy hiệu. Hành động này không thể hoàn tác.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDeletePassword('');
+                  setDeleteConfirmEmail('');
+                  setDeleteError(undefined);
+                  setDeleteModalOpen(true);
+                }}
+                className="text-danger hover:bg-danger-soft"
+              >
+                <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Xóa tài khoản vĩnh viễn</span>
+              </Button>
+            </div>
+          </Card>
         </div>
       </div>
+
+      <Modal
+        open={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        title="Xác nhận xóa tài khoản vĩnh viễn"
+        description="Toàn bộ dữ liệu thói quen, nhật ký check-in và phiên đăng nhập sẽ bị xóa ngay lập tức."
+      >
+        <form onSubmit={handleConfirmDeleteAccount} className="space-y-4" noValidate>
+          <div className="rounded-xl bg-surface-muted p-3 text-xs leading-relaxed text-text-secondary">
+            Khuyên dùng: Bạn có thể{' '}
+            <Link
+              to="/settings"
+              onClick={() => setDeleteModalOpen(false)}
+              className="font-semibold text-accent underline"
+            >
+              tải bản sao lưu JSON tại Cài đặt
+            </Link>{' '}
+            trước khi xóa để lưu giữ lịch sử cá nhân.
+          </div>
+
+          {user?.hasPassword ? (
+            <Input
+              label="Nhập mật khẩu hiện tại để xác nhận"
+              type="password"
+              autoComplete="current-password"
+              value={deletePassword}
+              onChange={(e) => {
+                setDeletePassword(e.target.value);
+                if (deleteError) setDeleteError(undefined);
+              }}
+              error={deleteError}
+              disabled={deleteAccountMutation.isPending}
+            />
+          ) : (
+            <Input
+              label={`Nhập lại email (${user?.email ?? ''}) để xác nhận`}
+              type="email"
+              placeholder={user?.email ?? ''}
+              value={deleteConfirmEmail}
+              onChange={(e) => {
+                setDeleteConfirmEmail(e.target.value);
+                if (deleteError) setDeleteError(undefined);
+              }}
+              error={deleteError}
+              disabled={deleteAccountMutation.isPending}
+            />
+          )}
+
+          <div className="flex justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setDeleteModalOpen(false)}
+              disabled={deleteAccountMutation.isPending}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              loading={deleteAccountMutation.isPending}
+              disabled={
+                user?.hasPassword ? !deletePassword : deleteConfirmEmail.trim().length === 0
+              }
+            >
+              Xóa vĩnh viễn
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

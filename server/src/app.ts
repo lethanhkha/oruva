@@ -3,8 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { getEnv } from './config/env.js';
+import { createCsrfOriginMiddleware, type CsrfOriginOptions } from './middleware/csrfOrigin.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createAuthRoutes, type AuthRouteDeps } from './routes/auth.js';
 import { createHabitRoutes } from './routes/habits.js';
@@ -14,6 +16,7 @@ import { createStatsRoutes } from './routes/stats.js';
 import { createTodayRoutes } from './routes/today.js';
 import { createAiCoachService, type AiCoachService } from './services/aiCoachService.js';
 import { createAuthService } from './services/authService.js';
+import { createEmailService, type EmailService } from './services/emailService.js';
 import { createHabitService, type HabitService } from './services/habitService.js';
 import { createPushService, type PushService } from './services/pushService.js';
 import { createStatsService, type StatsService } from './services/statsService.js';
@@ -23,10 +26,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export type AppDeps = {
   health?: HealthDeps;
   auth?: AuthRouteDeps;
+  emailService?: EmailService;
   habitService?: HabitService;
   statsService?: StatsService;
   aiCoachService?: AiCoachService;
   pushService?: PushService;
+  csrf?: CsrfOriginOptions;
   staticDir?: string | false;
 };
 
@@ -34,8 +39,19 @@ export function createApp(deps: AppDeps = {}) {
   const app = new Hono();
   const env = getEnv();
 
+  const emailService =
+    deps.emailService ??
+    createEmailService({
+      resendApiKey: env.RESEND_API_KEY,
+      emailFrom: env.EMAIL_FROM,
+    });
   const authService =
-    deps.auth?.authService ?? createAuthService({ sessionTtlDays: env.SESSION_TTL_DAYS });
+    deps.auth?.authService ??
+    createAuthService({
+      sessionTtlDays: env.SESSION_TTL_DAYS,
+      emailService,
+      appUrl: env.APP_URL,
+    });
   const cookieName = deps.auth?.cookieName ?? env.SESSION_COOKIE_NAME;
   const habitService = deps.habitService ?? createHabitService();
   const statsService = deps.statsService ?? createStatsService();
@@ -56,6 +72,24 @@ export function createApp(deps: AppDeps = {}) {
   app.use('*', secureHeaders());
   app.onError(errorHandler);
 
+  app.use('/api/*', createCsrfOriginMiddleware(deps.csrf));
+  app.use('/api/*', async (c, next) => {
+    const maxSize = c.req.path === '/api/v1/stats/import' ? 2 * 1024 * 1024 : 100 * 1024;
+    return bodyLimit({
+      maxSize,
+      onError: (ctx) =>
+        ctx.json(
+          {
+            error: {
+              code: 'PAYLOAD_TOO_LARGE',
+              message: 'Dữ liệu gửi lên vượt quá giới hạn cho phép',
+            },
+          },
+          413,
+        ),
+    })(c, next);
+  });
+
   app.route('/api/v1/health', createHealthRoute(deps.health));
   app.route(
     '/api/v1/auth',
@@ -63,6 +97,10 @@ export function createApp(deps: AppDeps = {}) {
       ...deps.auth,
       authService,
       cookieName,
+      emailEnabled: deps.auth?.emailEnabled ?? emailService.isConfigured(),
+      appUrl: deps.auth?.appUrl ?? env.APP_URL,
+      googleClientId: deps.auth?.googleClientId ?? env.GOOGLE_CLIENT_ID,
+      googleClientSecret: deps.auth?.googleClientSecret ?? env.GOOGLE_CLIENT_SECRET,
     }),
   );
   app.route(

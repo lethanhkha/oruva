@@ -110,6 +110,8 @@ export const authUserSchema = z.object({
   themePreference: themePreferenceSchema,
   avatarColor: avatarColorSchema,
   avatarEmoji: z.string().nullable(),
+  emailVerified: z.boolean(),
+  hasPassword: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -123,3 +125,39 @@ export const authSessionSchema = z.object({
   expiresAt: z.string(),
 });
 export type AuthSessionDto = z.infer<typeof authSessionSchema>;
+
+export const forgotPasswordSchema = z.object({
+  email: emailFieldSchema,
+});
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object({
+  token: z
+    .string({ required_error: 'Liên kết đặt lại mật khẩu không hợp lệ' })
+    .trim()
+    .min(32, 'Liên kết đặt lại mật khẩu không hợp lệ')
+    .max(128, 'Liên kết đặt lại mật khẩu không hợp lệ'),
+  newPassword: passwordFieldSchema,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export const verifyEmailSchema = z.object({
+  token: z
+    .string({ required_error: 'Liên kết xác thực email không hợp lệ' })
+    .trim()
+    .min(32, 'Liên kết xác thực email không hợp lệ')
+    .max(128, 'Liên kết xác thực email không hợp lệ'),
+});
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
+
+export const deleteAccountSchema = z.object({
+  password: z.string().max(128).optional(),
+  confirmationEmail: emailFieldSchema.optional(),
+});
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
+
+export const authProvidersSchema = z.object({
+  googleEnabled: z.boolean(),
+  emailEnabled: z.boolean(),
+});
+export type AuthProvidersDto = z.infer<typeof authProvidersSchema>;

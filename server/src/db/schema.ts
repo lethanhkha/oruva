@@ -20,16 +20,56 @@ export const users = pgTable(
   {
     id: uuid('id').defaultRandom().primaryKey(),
     email: varchar('email', { length: 255 }).notNull(),
-    passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+    passwordHash: varchar('password_hash', { length: 255 }),
     displayName: varchar('display_name', { length: 80 }).notNull(),
     timezone: varchar('timezone', { length: 64 }).notNull().default('Asia/Ho_Chi_Minh'),
     themePreference: varchar('theme_preference', { length: 16 }).notNull().default('system'),
     avatarColor: varchar('avatar_color', { length: 24 }).notNull().default('emerald'),
     avatarEmoji: varchar('avatar_emoji', { length: 16 }),
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex('users_email_unique').on(table.email)],
+);
+
+export const authTokens = pgTable(
+  'auth_tokens',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: varchar('type', { length: 32 }).notNull(),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('auth_tokens_token_hash_unique').on(table.tokenHash),
+    index('auth_tokens_user_type_idx').on(table.userId, table.type),
+  ],
+);
+
+export const oauthAccounts = pgTable(
+  'oauth_accounts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: varchar('provider', { length: 32 }).notNull(),
+    providerAccountId: varchar('provider_account_id', { length: 255 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('oauth_accounts_provider_account_unique').on(
+      table.provider,
+      table.providerAccountId,
+    ),
+    index('oauth_accounts_user_id_idx').on(table.userId),
+  ],
 );
 
 export const sessions = pgTable(
@@ -66,6 +106,7 @@ export const habits = pgTable(
     scheduleDays: smallint('schedule_days').array().notNull(),
     timeOfDay: varchar('time_of_day', { length: 16 }).notNull().default('anytime'),
     reminderTime: varchar('reminder_time', { length: 5 }),
+    lastRemindedDate: date('last_reminded_date'),
     colorToken: varchar('color_token', { length: 24 }).notNull().default('emerald'),
     iconName: varchar('icon_name', { length: 40 }).notNull().default('check-circle-2'),
     sortOrder: integer('sort_order').notNull().default(0),
@@ -180,6 +221,8 @@ export const aiCoachReports = pgTable(
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type SessionRow = typeof sessions.$inferSelect;
+export type AuthTokenRow = typeof authTokens.$inferSelect;
+export type OAuthAccountRow = typeof oauthAccounts.$inferSelect;
 export type HabitRow = typeof habits.$inferSelect;
 export type HabitLogRow = typeof habitLogs.$inferSelect;
 export type HabitStreakFreezeRow = typeof habitStreakFreezes.$inferSelect;

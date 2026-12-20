@@ -4,21 +4,28 @@ import type { AuthSessionDto, AuthUser } from '@oruva/shared';
 import { createApp } from '../app.js';
 import type {
   AuthRepository,
+  AuthTokenType,
+  StoredAuthToken,
   StoredSession,
   StoredUser,
 } from '../repositories/authRepository.js';
 import { createAuthService } from '../services/authService.js';
+import { createEmailService, type EmailPayload } from '../services/emailService.js';
 
 function createInMemoryAuthRepository(): AuthRepository & {
   sessions: Map<string, StoredSession>;
   users: Map<string, StoredUser>;
+  tokens: Map<string, StoredAuthToken>;
 } {
   const users = new Map<string, StoredUser>();
   const sessions = new Map<string, StoredSession>();
+  const tokens = new Map<string, StoredAuthToken>();
+  const oauthMap = new Map<string, string>();
 
   return {
     users,
     sessions,
+    tokens,
 
     async findUserByEmail(email) {
       for (const user of users.values()) {
@@ -42,6 +49,7 @@ function createInMemoryAuthRepository(): AuthRepository & {
         themePreference: 'system',
         avatarColor: 'emerald',
         avatarEmoji: null,
+        emailVerifiedAt: input.emailVerifiedAt ?? null,
         createdAt: now,
         updatedAt: now,
       };
@@ -69,6 +77,23 @@ function createInMemoryAuthRepository(): AuthRepository & {
       const user = users.get(userId);
       if (!user) return;
       users.set(userId, { ...user, passwordHash, updatedAt: new Date() });
+    },
+
+    async markEmailVerified(userId, verifiedAt) {
+      const user = users.get(userId);
+      if (!user) return;
+      users.set(userId, { ...user, emailVerifiedAt: verifiedAt, updatedAt: new Date() });
+    },
+
+    async deleteUser(userId) {
+      const existed = users.delete(userId);
+      for (const [hash, session] of sessions.entries()) {
+        if (session.userId === userId) sessions.delete(hash);
+      }
+      for (const [hash, token] of tokens.entries()) {
+        if (token.userId === userId) tokens.delete(hash);
+      }
+      return existed;
     },
 
     async createSession(input) {
@@ -104,6 +129,14 @@ function createInMemoryAuthRepository(): AuthRepository & {
       }
     },
 
+    async deleteAllSessionsForUser(userId) {
+      for (const [hash, session] of sessions.entries()) {
+        if (session.userId === userId) {
+          sessions.delete(hash);
+        }
+      }
+    },
+
     async listActiveSessionsForUser(userId, now = new Date()) {
       const result: StoredSession[] = [];
       for (const session of sessions.values()) {
@@ -133,6 +166,64 @@ function createInMemoryAuthRepository(): AuthRepository & {
         }
       }
       return removed;
+    },
+
+    async createAuthToken(input) {
+      const token: StoredAuthToken = {
+        id: crypto.randomUUID(),
+        userId: input.userId,
+        type: input.type,
+        tokenHash: input.tokenHash,
+        expiresAt: input.expiresAt,
+        usedAt: null,
+        createdAt: new Date(),
+      };
+      tokens.set(token.tokenHash, token);
+      return token;
+    },
+
+    async findValidAuthToken(tokenHash, type: AuthTokenType, now = new Date()) {
+      const token = tokens.get(tokenHash);
+      if (!token || token.type !== type || token.usedAt !== null) return null;
+      if (token.expiresAt.getTime() <= now.getTime()) return null;
+      return token;
+    },
+
+    async markAuthTokenUsed(tokenId, usedAt) {
+      for (const [hash, token] of tokens.entries()) {
+        if (token.id === tokenId) {
+          tokens.set(hash, { ...token, usedAt });
+        }
+      }
+    },
+
+    async invalidateAuthTokensForUser(userId, type: AuthTokenType) {
+      const now = new Date();
+      for (const [hash, token] of tokens.entries()) {
+        if (token.userId === userId && token.type === type && token.usedAt === null) {
+          tokens.set(hash, { ...token, usedAt: now });
+        }
+      }
+    },
+
+    async deleteExpiredAuthTokens(now = new Date()) {
+      let removed = 0;
+      for (const [hash, token] of tokens.entries()) {
+        if (token.expiresAt.getTime() <= now.getTime()) {
+          tokens.delete(hash);
+          removed += 1;
+        }
+      }
+      return removed;
+    },
+
+    async findUserByOAuthAccount(provider, providerAccountId) {
+      const userId = oauthMap.get(`${provider}:${providerAccountId}`);
+      return userId ? (users.get(userId) ?? null) : null;
+    },
+
+    async linkOAuthAccount(input) {
+      oauthMap.set(`${input.provider}:${input.providerAccountId}`, input.userId);
     },
   };
 }
@@ -554,5 +645,223 @@ describe('Auth API Integration Tests (TC-04 .. TC-07)', () => {
     const removedCount = await authService.cleanupExpiredSessions();
     expect(removedCount).toBe(1);
     expect(repo.sessions.has('expired-hash-2')).toBe(false);
+  });
+
+  it('Phase 2: Quên mật khẩu & Đặt lại mật khẩu thu hồi toàn bộ phiên cũ và cho phép đăng nhập mật khẩu mới', async () => {
+    const sentEmails: EmailPayload[] = [];
+    const repo = createInMemoryAuthRepository();
+    const emailService = createEmailService({
+      sender: async (payload) => {
+        sentEmails.push(payload);
+      },
+    });
+    const authService = createAuthService({
+      repo,
+      emailService,
+      appUrl: 'https://oruva.test',
+      bcryptRounds: 4,
+    });
+    const app = createApp({
+      auth: {
+        authService,
+        cookieName: 'oruva_session',
+        secureCookie: false,
+        rateLimit: { maxRequests: 100 },
+      },
+    });
+
+    const regRes = await app.request('/api/v1/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'reset@oruva.vn',
+        password: 'OldPassword123',
+        displayName: 'Reset User',
+      }),
+    });
+    const oldSession = extractSessionCookie(regRes);
+
+    // Anti-enumeration: non-existent email still returns 200
+    const unknownForgot = await app.request('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'nobody@oruva.vn' }),
+    });
+    expect(unknownForgot.status).toBe(200);
+
+    const forgotRes = await app.request('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'reset@oruva.vn' }),
+    });
+    expect(forgotRes.status).toBe(200);
+
+    const resetEmail = sentEmails.find((e) => e.subject.includes('Đặt lại mật khẩu'));
+    expect(resetEmail).toBeDefined();
+    const tokenMatch = resetEmail!.text.match(/token=([a-f0-9]+)/);
+    expect(tokenMatch?.[1]).toBeTruthy();
+
+    const resetRes = await app.request('/api/v1/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: tokenMatch![1], newPassword: 'NewPassword456' }),
+    });
+    expect(resetRes.status).toBe(200);
+
+    // Old session revoked
+    const meOld = await app.request('/api/v1/auth/me', {
+      headers: { Cookie: `oruva_session=${oldSession}` },
+    });
+    expect(meOld.status).toBe(401);
+
+    // Token cannot be reused
+    const reuseRes = await app.request('/api/v1/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: tokenMatch![1], newPassword: 'AnotherPassword789' }),
+    });
+    expect(reuseRes.status).toBe(400);
+
+    // Login with new password succeeds
+    const loginNew = await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'reset@oruva.vn', password: 'NewPassword456' }),
+    });
+    expect(loginNew.status).toBe(200);
+  });
+
+  it('Phase 2: Xác thực email khi đăng ký & tự xóa tài khoản qua DELETE /api/v1/auth/me', async () => {
+    const sentEmails: EmailPayload[] = [];
+    const repo = createInMemoryAuthRepository();
+    const emailService = createEmailService({
+      sender: async (payload) => {
+        sentEmails.push(payload);
+      },
+    });
+    const authService = createAuthService({
+      repo,
+      emailService,
+      appUrl: 'https://oruva.test',
+      bcryptRounds: 4,
+    });
+    const app = createApp({
+      auth: {
+        authService,
+        cookieName: 'oruva_session',
+        secureCookie: false,
+        rateLimit: { maxRequests: 100 },
+      },
+    });
+
+    const regRes = await app.request('/api/v1/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'verify@oruva.vn',
+        password: 'VerifyPassword123',
+        displayName: 'Verify User',
+      }),
+    });
+    const cookie = extractSessionCookie(regRes);
+    const regBody = (await regRes.json()) as { user: AuthUser };
+    expect(regBody.user.emailVerified).toBe(false);
+    expect(regBody.user.hasPassword).toBe(true);
+
+    const verifyMail = sentEmails.find((e) => e.subject.includes('Xác thực'));
+    expect(verifyMail).toBeDefined();
+    const verifyToken = verifyMail!.text.match(/token=([a-f0-9]+)/)![1]!;
+
+    const verifyRes = await app.request('/api/v1/auth/verify-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: verifyToken }),
+    });
+    expect(verifyRes.status).toBe(200);
+
+    const meAfterVerify = await app.request('/api/v1/auth/me', {
+      headers: { Cookie: `oruva_session=${cookie}` },
+    });
+    expect(((await meAfterVerify.json()) as { user: AuthUser }).user.emailVerified).toBe(true);
+
+    // Wrong password -> 400
+    const badDelete = await app.request('/api/v1/auth/me', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({ password: 'WrongPassword' }),
+    });
+    expect(badDelete.status).toBe(400);
+
+    // Correct password -> 200 & session invalidated
+    const okDelete = await app.request('/api/v1/auth/me', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Cookie: `oruva_session=${cookie}` },
+      body: JSON.stringify({ password: 'VerifyPassword123' }),
+    });
+    expect(okDelete.status).toBe(200);
+
+    const meAfterDelete = await app.request('/api/v1/auth/me', {
+      headers: { Cookie: `oruva_session=${cookie}` },
+    });
+    expect(meAfterDelete.status).toBe(401);
+  });
+
+  it('Phase 2: Google OAuth PKCE callback tạo tài khoản không mật khẩu, đặt cookie và cho phép xóa qua confirmationEmail', async () => {
+    const repo = createInMemoryAuthRepository();
+    const authService = createAuthService({ repo, bcryptRounds: 4 });
+    const app = createApp({
+      auth: {
+        authService,
+        cookieName: 'oruva_session',
+        secureCookie: false,
+        googleClientId: 'test-google-client',
+        googleClientSecret: 'test-google-secret',
+        appUrl: 'https://oruva.test',
+        googleTokenExchanger: async () => ({
+          sub: 'google-sub-123',
+          email: 'google-user@oruva.vn',
+          name: 'Google User',
+          emailVerified: true,
+        }),
+      },
+    });
+
+    const providersRes = await app.request('/api/v1/auth/providers');
+    expect(await providersRes.json()).toEqual({ googleEnabled: true, emailEnabled: false });
+
+    const startRes = await app.request('/api/v1/auth/google');
+    expect(startRes.status).toBe(302);
+    const location = startRes.headers.get('location') ?? '';
+    const state = new URL(location).searchParams.get('state')!;
+    const oauthCookie = (startRes.headers.get('set-cookie') ?? '').split(';')[0]!;
+
+    const callbackRes = await app.request(
+      `/api/v1/auth/google/callback?code=auth-code-1&state=${encodeURIComponent(state)}`,
+      {
+        headers: { Cookie: oauthCookie },
+      },
+    );
+    expect(callbackRes.status).toBe(302);
+    expect(callbackRes.headers.get('location')).toBe('https://oruva.test/');
+    const sessionCookie = extractSessionCookie(callbackRes);
+    expect(sessionCookie.length).toBeGreaterThan(10);
+
+    const meRes = await app.request('/api/v1/auth/me', {
+      headers: { Cookie: `oruva_session=${sessionCookie}` },
+    });
+    const meBody = (await meRes.json()) as { user: AuthUser };
+    expect(meBody.user.email).toBe('google-user@oruva.vn');
+    expect(meBody.user.emailVerified).toBe(true);
+    expect(meBody.user.hasPassword).toBe(false);
+
+    const deleteRes = await app.request('/api/v1/auth/me', {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: `oruva_session=${sessionCookie}`,
+      },
+      body: JSON.stringify({ confirmationEmail: 'google-user@oruva.vn' }),
+    });
+    expect(deleteRes.status).toBe(200);
   });
 });

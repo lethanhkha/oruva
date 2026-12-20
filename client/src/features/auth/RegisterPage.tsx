@@ -6,6 +6,7 @@ import { useRegister } from '@/api/auth';
 import { ApiError } from '@/api/http';
 import { Button, Input } from '@/components/ui';
 import { AuthLayout } from './AuthLayout';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 function detectBrowserTimezone(): string {
   try {
@@ -49,7 +50,8 @@ export function RegisterPage() {
       const nextErrors: { displayName?: string; email?: string; password?: string } = {};
       for (const issue of parsed.error.issues) {
         const key = issue.path[0];
-        if (key === 'displayName' && !nextErrors.displayName) nextErrors.displayName = issue.message;
+        if (key === 'displayName' && !nextErrors.displayName)
+          nextErrors.displayName = issue.message;
         if (key === 'email' && !nextErrors.email) nextErrors.email = issue.message;
         if (key === 'password' && !nextErrors.password) nextErrors.password = issue.message;
       }
@@ -98,7 +100,11 @@ export function RegisterPage() {
             role="alert"
             className="flex items-start gap-2.5 rounded-xl bg-danger-soft px-3.5 py-3 text-sm text-danger"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>{formError}</span>
           </div>
         )}
@@ -142,7 +148,8 @@ export function RegisterPage() {
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
-              if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+              if (fieldErrors.password)
+                setFieldErrors((prev) => ({ ...prev, password: undefined }));
             }}
             error={fieldErrors.password}
             helperText="Dùng ít nhất 8 ký tự để bảo vệ tài khoản của bạn."
@@ -172,6 +179,20 @@ export function RegisterPage() {
         >
           {registerMutation.isPending ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
         </Button>
+
+        <GoogleSignInButton label="Đăng ký nhanh với Google" />
+
+        <p className="pt-1 text-center text-xs leading-relaxed text-text-muted">
+          Bằng việc tiếp tục, bạn đồng ý với{' '}
+          <Link to="/terms" className="text-text-secondary underline hover:text-text-primary">
+            Điều khoản sử dụng
+          </Link>{' '}
+          và{' '}
+          <Link to="/privacy" className="text-text-secondary underline hover:text-text-primary">
+            Chính sách bảo mật
+          </Link>{' '}
+          của Oruva.
+        </p>
       </form>
     </AuthLayout>
   );

@@ -1,12 +1,17 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AuthProvidersDto,
   AuthSessionDto,
   AuthUser,
   ChangePasswordInput,
+  DeleteAccountInput,
+  ForgotPasswordInput,
   LoginInput,
   RegisterInput,
+  ResetPasswordInput,
   UpdateProfileInput,
+  VerifyEmailInput,
 } from '@oruva/shared';
 import { ApiError, apiFetch } from './http';
 import { useTheme } from '@/hooks/useTheme';
@@ -14,6 +19,16 @@ import { offlineQueue } from '@/lib/offlineQueue';
 
 export const AUTH_QUERY_KEY = ['auth', 'me'] as const;
 export const AUTH_SESSIONS_QUERY_KEY = ['auth', 'sessions'] as const;
+export const AUTH_PROVIDERS_QUERY_KEY = ['auth', 'providers'] as const;
+
+export function useAuthProviders() {
+  return useQuery({
+    queryKey: AUTH_PROVIDERS_QUERY_KEY,
+    queryFn: () => apiFetch<AuthProvidersDto>('/api/v1/auth/providers'),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
 
 async function fetchCurrentUser(): Promise<AuthUser | null> {
   try {
@@ -140,6 +155,69 @@ export function useRevokeOtherSessions() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: AUTH_SESSIONS_QUERY_KEY });
+    },
+  });
+}
+
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (input: ForgotPasswordInput) =>
+      apiFetch<{ ok: true; message: string }>('/api/v1/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+  });
+}
+
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (input: ResetPasswordInput) =>
+      apiFetch<{ ok: true }>('/api/v1/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+  });
+}
+
+export function useVerifyEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: VerifyEmailInput) =>
+      apiFetch<{ ok: true }>('/api/v1/auth/verify-email', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+    },
+  });
+}
+
+export function useResendVerification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ ok: true; alreadyVerified: boolean }>('/api/v1/auth/resend-verification', {
+        method: 'POST',
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+    },
+  });
+}
+
+export function useDeleteAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DeleteAccountInput) =>
+      apiFetch<{ ok: true }>('/api/v1/auth/me', {
+        method: 'DELETE',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => {
+      void offlineQueue.clear();
+      queryClient.setQueryData(AUTH_QUERY_KEY, null);
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
     },
   });
 }
