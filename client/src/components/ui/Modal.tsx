@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 import { cn } from '@/lib/cn';
-import { SPRING_POPOVER } from '@/lib/motion';
+import { SPRING_POPOVER } from '@/lib/motionConfig';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';

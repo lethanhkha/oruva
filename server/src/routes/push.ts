@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { subscribePushSchema, unsubscribePushSchema } from '@oruva/shared';
 import { AppError } from '../lib/errors.js';
 import { createAuthMiddleware, type AuthVariables } from '../middleware/authMiddleware.js';
+import { createRateLimitMiddleware } from '../middleware/rateLimit.js';
 import type { AuthService } from '../services/authService.js';
 import type { PushService } from '../services/pushService.js';
 
@@ -22,6 +23,13 @@ async function readJsonBody(request: Request): Promise<unknown> {
 export function createPushRoutes(deps: PushRouteDeps) {
   const router = new Hono<{ Variables: AuthVariables }>();
   const requireAuth = createAuthMiddleware(deps.authService, deps.cookieName);
+
+  const pushTestRateLimit = createRateLimitMiddleware({
+    maxRequests: 5,
+    windowMs: 15 * 60 * 1000,
+    keyPrefix: 'push-test',
+    keyGenerator: (c) => c.get('user')?.id ?? 'anon',
+  });
 
   router.use('*', requireAuth);
 
@@ -61,7 +69,7 @@ export function createPushRoutes(deps: PushRouteDeps) {
     return c.json(status, 200);
   });
 
-  router.post('/test', async (c) => {
+  router.post('/test', pushTestRateLimit, async (c) => {
     const user = c.get('user');
     const result = await deps.pushService.sendTestNotification(user.id);
     return c.json(result, 200);

@@ -20,6 +20,7 @@ import {
 import {
   createDrizzleHabitRepository,
   type HabitRepository,
+  type StoredHabit,
   type StoredHabitLog,
 } from '../repositories/habitRepository.js';
 
@@ -78,6 +79,21 @@ function enumerateDates(startDate: string, endDate: string): string[] {
     cursor = addDaysToDateString(cursor, 1);
   }
   return dates;
+}
+
+function getHabitEffectiveStartDate(
+  habit: StoredHabit,
+  habitLogs: StoredHabitLog[],
+  timezone: string,
+): string {
+  const createdDate = getDateStringInTimezone(habit.createdAt, timezone);
+  let earliest = createdDate;
+  for (const log of habitLogs) {
+    if (log.logDate < earliest) {
+      earliest = log.logDate;
+    }
+  }
+  return earliest;
 }
 
 function createDefaultGeminiClient(apiKey: string, model: string): GeminiClientFn {
@@ -165,7 +181,9 @@ function buildFallbackNarrative(ctx: AggregatedCoachContext): AiCoachNarrative {
       headline: 'Sẵn sàng xây dựng nhịp thói quen đầu tiên cùng Oruva',
       summary:
         'Bạn chưa có thói quen nào đang hoạt động. Hãy bắt đầu với 1–2 thói quen nhỏ dễ duy trì mỗi ngày để Oruva bắt đầu theo dõi phong độ của bạn.',
-      highlights: ['Khởi đầu gọn nhẹ giúp hình thành kỷ luật bền vững hơn là ôm đồm quá nhiều mục tiêu.'],
+      highlights: [
+        'Khởi đầu gọn nhẹ giúp hình thành kỷ luật bền vững hơn là ôm đồm quá nhiều mục tiêu.',
+      ],
       dropoffPatterns: [],
       suggestions: [
         {
@@ -187,9 +205,7 @@ function buildFallbackNarrative(ctx: AggregatedCoachContext): AiCoachNarrative {
       highlights: [
         `Đã thiết lập ${ctx.activeHabitsCount} thói quen rõ ràng — bước chuẩn bị quan trọng nhất đã sẵn sàng.`,
       ],
-      dropoffPatterns: [
-        `Chưa ghi nhận lượt hoàn thành nào trong ${ctx.windowDays} ngày gần nhất.`,
-      ],
+      dropoffPatterns: [`Chưa ghi nhận lượt hoàn thành nào trong ${ctx.windowDays} ngày gần nhất.`],
       suggestions: [
         {
           title: firstHabit
@@ -252,11 +268,7 @@ function buildFallbackNarrative(ctx: AggregatedCoachContext): AiCoachNarrative {
   }
 
   const dropoffPatterns: string[] = [];
-  if (
-    ctx.weakestWeekday &&
-    weakDayLabel &&
-    ctx.weakestWeekday.completionRate < ctx.overallRate
-  ) {
+  if (ctx.weakestWeekday && weakDayLabel && ctx.weakestWeekday.completionRate < ctx.overallRate) {
     dropoffPatterns.push(
       `Điểm rơi theo thứ: ${weakDayLabel} thường bị bỏ lỡ nhiều nhất (chỉ đạt ${ctx.weakestWeekday.completionRate}%).`,
     );
@@ -328,7 +340,10 @@ function buildFallbackNarrative(ctx: AggregatedCoachContext): AiCoachNarrative {
 function stripJsonCodeFences(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed.startsWith('```')) {
-    return trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    return trimmed
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
   }
   return trimmed;
 }
@@ -341,7 +356,8 @@ export function createAiCoachService(options: AiCoachServiceOptions = {}) {
   const getNow = options.now ?? (() => new Date());
 
   const geminiClient: GeminiClientFn | null =
-    options.geminiClient ?? (geminiApiKey ? createDefaultGeminiClient(geminiApiKey, geminiModel) : null);
+    options.geminiClient ??
+    (geminiApiKey ? createDefaultGeminiClient(geminiApiKey, geminiModel) : null);
 
   return {
     async getCoachReport(
@@ -407,6 +423,7 @@ export function createAiCoachService(options: AiCoachServiceOptions = {}) {
       const habitSnapshots: AiCoachHabitSnapshotDto[] = activeHabits.map((habit) => {
         const scheduleSet = new Set(habit.scheduleDays);
         const habitLogs = logsByHabit.get(habit.id) ?? [];
+        const effectiveStartDate = getHabitEffectiveStartDate(habit, habitLogs, timezone);
         const frozenDates = freezesByHabit.get(habit.id) ?? [];
         const streak = calculateSmartStreak(habit.scheduleDays, habitLogs, reportDate, frozenDates);
 
@@ -415,7 +432,7 @@ export function createAiCoachService(options: AiCoachServiceOptions = {}) {
 
         for (const dateStr of windowDates) {
           const weekday = getIsoWeekday(dateStr);
-          const isScheduled = scheduleSet.has(weekday);
+          const isScheduled = dateStr >= effectiveStartDate && scheduleSet.has(weekday);
           const isCompleted = logByHabitDate.get(`${habit.id}:${dateStr}`)?.completed === true;
 
           if (isCompleted) {
@@ -465,7 +482,9 @@ export function createAiCoachService(options: AiCoachServiceOptions = {}) {
           scheduledCount: stat.scheduled,
           completedCount: stat.completed,
           completionRate:
-            stat.scheduled > 0 ? Math.min(100, Math.round((stat.completed / stat.scheduled) * 100)) : 0,
+            stat.scheduled > 0
+              ? Math.min(100, Math.round((stat.completed / stat.scheduled) * 100))
+              : 0,
         }))
         .filter((s) => s.scheduledCount > 0);
 
@@ -476,7 +495,9 @@ export function createAiCoachService(options: AiCoachServiceOptions = {}) {
           scheduledCount: stat.scheduled,
           completedCount: stat.completed,
           completionRate:
-            stat.scheduled > 0 ? Math.min(100, Math.round((stat.completed / stat.scheduled) * 100)) : 0,
+            stat.scheduled > 0
+              ? Math.min(100, Math.round((stat.completed / stat.scheduled) * 100))
+              : 0,
         }))
         .filter((s) => s.scheduledCount > 0);
 
@@ -486,9 +507,7 @@ export function createAiCoachService(options: AiCoachServiceOptions = {}) {
       const weakestWeekday = sortedWeekdays[0] ?? null;
       const strongestWeekday = sortedWeekdays[sortedWeekdays.length - 1] ?? null;
 
-      const sortedTod = [...timeOfDayStats].sort(
-        (a, b) => a.completionRate - b.completionRate,
-      );
+      const sortedTod = [...timeOfDayStats].sort((a, b) => a.completionRate - b.completionRate);
       const weakestTimeOfDay = sortedTod[0] ?? null;
       const strongestTimeOfDay = sortedTod[sortedTod.length - 1] ?? null;
 

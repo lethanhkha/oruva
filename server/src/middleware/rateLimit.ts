@@ -1,9 +1,10 @@
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 
 export type RateLimitOptions = {
   maxRequests: number;
   windowMs: number;
   keyPrefix?: string;
+  keyGenerator?: (c: Context) => string;
 };
 
 type Bucket = {
@@ -28,8 +29,8 @@ export function createRateLimitMiddleware(options: RateLimitOptions): Middleware
 
   return async (c, next) => {
     const now = Date.now();
-    const ip = getClientIp(c.req.raw.headers);
-    const key = `${prefix}:${ip}`;
+    const rawKey = options.keyGenerator ? options.keyGenerator(c) : getClientIp(c.req.raw.headers);
+    const key = `${prefix}:${rawKey}`;
 
     let bucket = buckets.get(key);
     if (!bucket || bucket.resetAt <= now) {

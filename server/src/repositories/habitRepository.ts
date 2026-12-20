@@ -3,6 +3,8 @@ import type { HabitColorToken, HabitIconName, HabitTimeOfDay, HabitType } from '
 import { getDb } from '../db/client.js';
 import { habitLogs, habits, habitStreakFreezes } from '../db/schema.js';
 
+type DbExecutor = ReturnType<typeof getDb>;
+
 export type StoredHabit = {
   id: string;
   userId: string;
@@ -104,11 +106,7 @@ export interface HabitRepository {
     habitId: string,
     input: UpdateHabitRecordInput,
   ): Promise<StoredHabit | null>;
-  setHabitArchived(
-    userId: string,
-    habitId: string,
-    archived: boolean,
-  ): Promise<StoredHabit | null>;
+  setHabitArchived(userId: string, habitId: string, archived: boolean): Promise<StoredHabit | null>;
   deleteHabit(userId: string, habitId: string): Promise<boolean>;
   reorderHabits(userId: string, habitIds: string[]): Promise<void>;
   findLogsByHabitIds(userId: string, habitIds: string[]): Promise<StoredHabitLog[]>;
@@ -123,6 +121,16 @@ export interface HabitRepository {
   findStreakFreezesByHabitId(userId: string, habitId: string): Promise<StoredStreakFreeze[]>;
   countStreakFreezesForUserInMonth(userId: string, monthKey: string): Promise<number>;
   createStreakFreeze(input: CreateStreakFreezeRecordInput): Promise<StoredStreakFreeze>;
+  upsertStreakFreezeIgnoreConflict?(
+    input: CreateStreakFreezeRecordInput,
+  ): Promise<StoredStreakFreeze | null>;
+  createStreakFreezeAtomic?(
+    input: CreateStreakFreezeRecordInput & { monthlyLimit: number },
+  ): Promise<
+    | { created: StoredStreakFreeze; usedThisMonth: number }
+    | { quotaExceeded: true; usedThisMonth: number }
+  >;
+  runInTransaction?<T>(fn: (txRepo: HabitRepository) => Promise<T>): Promise<T>;
 }
 
 function mapHabitRow(row: typeof habits.$inferSelect): StoredHabit {
@@ -174,10 +182,12 @@ function mapStreakFreezeRow(row: typeof habitStreakFreezes.$inferSelect): Stored
   };
 }
 
-export function createDrizzleHabitRepository(): HabitRepository {
+export function createDrizzleHabitRepository(dbOverride?: DbExecutor): HabitRepository {
+  const resolveDb = () => dbOverride ?? getDb();
+
   return {
     async listHabitsByUser(userId, archived) {
-      const db = getDb();
+      const db = resolveDb();
       const rows = await db
         .select()
         .from(habits)
@@ -188,7 +198,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
     },
 
     async findHabitByIdForUser(userId, habitId) {
-      const db = getDb();
+      const db = resolveDb();
       const rows = await db
         .select()
         .from(habits)
@@ -199,7 +209,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
     },
 
     async createHabit(input) {
-      const db = getDb();
+      const db = resolveDb();
       const [created] = await db
         .insert(habits)
         .values({
@@ -225,7 +235,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
     },
 
     async updateHabit(userId, habitId, input) {
-      const db = getDb();
+      const db = resolveDb();
       const values: Partial<typeof habits.$inferInsert> = {
         updatedAt: new Date(),
       };
@@ -252,7 +262,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
     },
 
     async setHabitArchived(userId, habitId, archived) {
-      const db = getDb();
+      const db = resolveDb();
       const [updated] = await db
         .update(habits)
         .set({
@@ -267,7 +277,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
     },
 
     async deleteHabit(userId, habitId) {
-      const db = getDb();
+      const db = resolveDb();
       const deleted = await db
         .delete(habits)
         .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
@@ -278,7 +288,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
 
     async reorderHabits(userId, habitIds) {
       if (habitIds.length === 0) return;
-      const db = getDb();
+      const db = resolveDb();
       const now = new Date();
       await db.transaction(async (tx) => {
         for (let idx = 0; idx < habitIds.length; idx += 1) {
@@ -293,7 +303,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
 
     async findLogsByHabitIds(userId, habitIds) {
       if (habitIds.length === 0) return [];
-      const db = getDb();
+      const db = resolveDb();
       const rows = await db
         .select()
         .from(habitLogs)
@@ -303,7 +313,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
     },
 
     async findLogsByHabitId(userId, habitId) {
-      const db = getDb();
+      const db = resolveDb();
       const rows = await db
         .select()
         .from(habitLogs)
@@ -313,7 +323,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
     },
 
     async findLogByHabitAndDate(userId, habitId, logDate) {
-      const db = getDb();
+      const db = resolveDb();
       const rows = await db
         .select()
         .from(habitLogs)
@@ -330,7 +340,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
     },
 
     async upsertHabitLog(input) {
-      const db = getDb();
+      const db = resolveDb();
       const now = new Date();
       const updateSet: Partial<typeof habitLogs.$inferInsert> = {
         value: String(input.value),
@@ -365,15 +375,12 @@ export function createDrizzleHabitRepository(): HabitRepository {
 
     async findStreakFreezesByHabitIds(userId, habitIds) {
       if (habitIds.length === 0) return [];
-      const db = getDb();
+      const db = resolveDb();
       const rows = await db
         .select()
         .from(habitStreakFreezes)
         .where(
-          and(
-            eq(habitStreakFreezes.userId, userId),
-            inArray(habitStreakFreezes.habitId, habitIds),
-          ),
+          and(eq(habitStreakFreezes.userId, userId), inArray(habitStreakFreezes.habitId, habitIds)),
         )
         .orderBy(desc(habitStreakFreezes.freezeDate));
 
@@ -381,20 +388,18 @@ export function createDrizzleHabitRepository(): HabitRepository {
     },
 
     async findStreakFreezesByHabitId(userId, habitId) {
-      const db = getDb();
+      const db = resolveDb();
       const rows = await db
         .select()
         .from(habitStreakFreezes)
-        .where(
-          and(eq(habitStreakFreezes.userId, userId), eq(habitStreakFreezes.habitId, habitId)),
-        )
+        .where(and(eq(habitStreakFreezes.userId, userId), eq(habitStreakFreezes.habitId, habitId)))
         .orderBy(desc(habitStreakFreezes.freezeDate));
 
       return rows.map(mapStreakFreezeRow);
     },
 
     async countStreakFreezesForUserInMonth(userId, monthKey) {
-      const db = getDb();
+      const db = resolveDb();
       const [result] = await db
         .select({ count: sql<number>`count(*)::int` })
         .from(habitStreakFreezes)
@@ -406,7 +411,7 @@ export function createDrizzleHabitRepository(): HabitRepository {
     },
 
     async createStreakFreeze(input) {
-      const db = getDb();
+      const db = resolveDb();
       const [row] = await db
         .insert(habitStreakFreezes)
         .values({
@@ -418,6 +423,69 @@ export function createDrizzleHabitRepository(): HabitRepository {
         .returning();
 
       return mapStreakFreezeRow(row!);
+    },
+
+    async upsertStreakFreezeIgnoreConflict(input) {
+      const db = resolveDb();
+      const [row] = await db
+        .insert(habitStreakFreezes)
+        .values({
+          habitId: input.habitId,
+          userId: input.userId,
+          freezeDate: input.freezeDate,
+          monthKey: input.monthKey,
+        })
+        .onConflictDoNothing({
+          target: [habitStreakFreezes.habitId, habitStreakFreezes.freezeDate],
+        })
+        .returning();
+
+      return row ? mapStreakFreezeRow(row) : null;
+    },
+
+    async createStreakFreezeAtomic(input) {
+      const db = resolveDb();
+      return db.transaction(async (tx) => {
+        const lockKey = `${input.userId}:${input.monthKey}`;
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+
+        const [countRow] = await tx
+          .select({ count: sql<number>`count(*)::int` })
+          .from(habitStreakFreezes)
+          .where(
+            and(
+              eq(habitStreakFreezes.userId, input.userId),
+              eq(habitStreakFreezes.monthKey, input.monthKey),
+            ),
+          );
+
+        const usedThisMonth = Number(countRow?.count ?? 0);
+        if (usedThisMonth >= input.monthlyLimit) {
+          return { quotaExceeded: true as const, usedThisMonth };
+        }
+
+        const [row] = await tx
+          .insert(habitStreakFreezes)
+          .values({
+            habitId: input.habitId,
+            userId: input.userId,
+            freezeDate: input.freezeDate,
+            monthKey: input.monthKey,
+          })
+          .returning();
+
+        return {
+          created: mapStreakFreezeRow(row!),
+          usedThisMonth: usedThisMonth + 1,
+        };
+      });
+    },
+
+    async runInTransaction<T>(fn: (txRepo: HabitRepository) => Promise<T>): Promise<T> {
+      const db = resolveDb();
+      return db.transaction(async (tx) =>
+        fn(createDrizzleHabitRepository(tx as unknown as DbExecutor)),
+      );
     },
   };
 }

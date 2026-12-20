@@ -88,11 +88,12 @@ export function createHabitService(options: HabitServiceOptions = {}) {
     habit: StoredHabit,
     logs: StoredHabitLog[],
     referenceDate: string,
+    timezone: string,
     freezes: StoredStreakFreeze[] = [],
   ) => {
     const effectiveRefDate =
       habit.isArchived && habit.archivedAt
-        ? getDateStringInTimezone(habit.archivedAt, 'Asia/Ho_Chi_Minh')
+        ? getDateStringInTimezone(habit.archivedAt, timezone)
         : referenceDate;
     return calculateSmartStreak(
       habit.scheduleDays,
@@ -335,7 +336,13 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         const item: TodayHabitItemDto = {
           habit: {
             ...toHabitDto(habit),
-            streak: computeStreakForHabit(habit, habitLogsList, todayDate, habitFreezesList),
+            streak: computeStreakForHabit(
+              habit,
+              habitLogsList,
+              todayDate,
+              timezone,
+              habitFreezesList,
+            ),
           },
           isScheduled,
           log: dayLog
@@ -561,12 +568,35 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         targetDate = autoDate;
       }
 
-      const createdFreeze = await repo.createStreakFreeze({
-        habitId: habit.id,
-        userId,
-        freezeDate: targetDate,
-        monthKey,
-      });
+      let createdFreeze: StoredStreakFreeze;
+      let nextUsedThisMonth: number;
+
+      if (repo.createStreakFreezeAtomic) {
+        const atomicResult = await repo.createStreakFreezeAtomic({
+          habitId: habit.id,
+          userId,
+          freezeDate: targetDate,
+          monthKey,
+          monthlyLimit: STREAK_FREEZE_MONTHLY_LIMIT,
+        });
+        if ('quotaExceeded' in atomicResult) {
+          throw new AppError(
+            409,
+            'STREAK_FREEZE_QUOTA_EXCEEDED',
+            `Bạn đã sử dụng hết ${STREAK_FREEZE_MONTHLY_LIMIT} lượt Lá chắn bảo vệ chuỗi trong tháng này.`,
+          );
+        }
+        createdFreeze = atomicResult.created;
+        nextUsedThisMonth = atomicResult.usedThisMonth;
+      } else {
+        createdFreeze = await repo.createStreakFreeze({
+          habitId: habit.id,
+          userId,
+          freezeDate: targetDate,
+          monthKey,
+        });
+        nextUsedThisMonth = usedThisMonth + 1;
+      }
 
       const updatedFreezes = [createdFreeze, ...existingFreezes];
       const streak = calculateSmartStreak(
@@ -580,7 +610,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         logs,
         freezes: updatedFreezes,
         todayDate,
-        usedThisMonth: usedThisMonth + 1,
+        usedThisMonth: nextUsedThisMonth,
       });
 
       return {

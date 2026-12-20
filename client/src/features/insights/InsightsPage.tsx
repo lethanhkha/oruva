@@ -20,7 +20,8 @@ import { MilestonesSection } from '@/components/gamification/MilestonesSection';
 import { HeatmapGrid, type HeatmapCellItem } from '@/components/habits/HeatmapGrid';
 import { AiHabitCoachCard } from '@/components/insights/AiHabitCoachCard';
 import { Button, Card, Skeleton, Tooltip } from '@/components/ui';
-import { AnimatedNumber, EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motion';
+import { AnimatedNumber } from '@/lib/motion';
+import { EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motionConfig';
 import { cn } from '@/lib/cn';
 import { formatViShortDate, HABIT_COLOR_META, HABIT_ICON_MAP } from '@/lib/habitVisuals';
 

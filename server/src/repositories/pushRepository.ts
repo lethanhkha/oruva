@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
 import { habitLogs, habits, pushSubscriptions, users } from '../db/schema.js';
 
@@ -26,6 +26,7 @@ export type ReminderHabitCandidate = {
   habitName: string;
   scheduleDays: number[];
   reminderTime: string;
+  lastRemindedDate?: string | null;
   userId: string;
   userTimezone: string;
   userDisplayName: string;
@@ -39,6 +40,8 @@ export interface PushRepository {
   deleteByEndpoint(endpoint: string): Promise<void>;
   listActiveReminderCandidates(): Promise<ReminderHabitCandidate[]>;
   isHabitCompletedOnDate(habitId: string, logDate: string): Promise<boolean>;
+  findCompletedHabitDates?(habitIds: string[], logDates: string[]): Promise<Set<string>>;
+  markHabitReminded?(habitId: string, logDate: string): Promise<void>;
 }
 
 function mapRow(row: typeof pushSubscriptions.$inferSelect): StoredPushSubscription {
@@ -128,6 +131,7 @@ export function createDrizzlePushRepository(): PushRepository {
           habitName: habits.name,
           scheduleDays: habits.scheduleDays,
           reminderTime: habits.reminderTime,
+          lastRemindedDate: habits.lastRemindedDate,
           userId: users.id,
           userTimezone: users.timezone,
           userDisplayName: users.displayName,
@@ -143,6 +147,7 @@ export function createDrizzlePushRepository(): PushRepository {
           habitName: r.habitName,
           scheduleDays: [...r.scheduleDays],
           reminderTime: r.reminderTime,
+          lastRemindedDate: r.lastRemindedDate ?? null,
           userId: r.userId,
           userTimezone: r.userTimezone,
           userDisplayName: r.userDisplayName,
@@ -158,6 +163,30 @@ export function createDrizzlePushRepository(): PushRepository {
         .limit(1);
 
       return rows[0]?.completed === true;
+    },
+
+    async findCompletedHabitDates(habitIds, logDates) {
+      if (habitIds.length === 0 || logDates.length === 0) {
+        return new Set<string>();
+      }
+      const db = getDb();
+      const rows = await db
+        .select({ habitId: habitLogs.habitId, logDate: habitLogs.logDate })
+        .from(habitLogs)
+        .where(
+          and(
+            inArray(habitLogs.habitId, habitIds),
+            inArray(habitLogs.logDate, logDates),
+            eq(habitLogs.completed, true),
+          ),
+        );
+
+      return new Set(rows.map((r) => `${r.habitId}:${r.logDate}`));
+    },
+
+    async markHabitReminded(habitId, logDate) {
+      const db = getDb();
+      await db.update(habits).set({ lastRemindedDate: logDate }).where(eq(habits.id, habitId));
     },
   };
 }

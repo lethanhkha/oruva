@@ -196,8 +196,12 @@ export function createPushService(options: PushServiceOptions = {}) {
       let skippedAlreadySent = 0;
       let removedExpired = 0;
 
-      // Group due candidates by user to fetch subscriptions once per user
-      const subscriptionsCache = new Map<string, StoredPushSubscription[]>();
+      // Pre-filter due candidates to batch-check completion status and avoid N+1 queries
+      const dueCandidates: Array<{
+        candidate: (typeof candidates)[number];
+        todayDate: string;
+        dedupeKey: string;
+      }> = [];
 
       for (const candidate of candidates) {
         const todayDate = getDateStringInTimezone(now, candidate.userTimezone);
@@ -209,12 +213,38 @@ export function createPushService(options: PushServiceOptions = {}) {
         }
 
         const dedupeKey = `${candidate.habitId}:${todayDate}:${candidate.reminderTime}`;
-        if (sentReminderKeys.has(dedupeKey)) {
+        if (candidate.lastRemindedDate === todayDate || sentReminderKeys.has(dedupeKey)) {
           skippedAlreadySent += 1;
           continue;
         }
 
-        const isCompleted = await repo.isHabitCompletedOnDate(candidate.habitId, todayDate);
+        dueCandidates.push({ candidate, todayDate, dedupeKey });
+      }
+
+      if (dueCandidates.length === 0) {
+        return {
+          checked: candidates.length,
+          sent,
+          skippedCompleted,
+          skippedAlreadySent,
+          removedExpired,
+        };
+      }
+
+      const completedSet = repo.findCompletedHabitDates
+        ? await repo.findCompletedHabitDates(
+            Array.from(new Set(dueCandidates.map((d) => d.candidate.habitId))),
+            Array.from(new Set(dueCandidates.map((d) => d.todayDate))),
+          )
+        : null;
+
+      // Group due candidates by user to fetch subscriptions once per user
+      const subscriptionsCache = new Map<string, StoredPushSubscription[]>();
+
+      for (const { candidate, todayDate, dedupeKey } of dueCandidates) {
+        const isCompleted = completedSet
+          ? completedSet.has(`${candidate.habitId}:${todayDate}`)
+          : await repo.isHabitCompletedOnDate(candidate.habitId, todayDate);
         if (isCompleted) {
           skippedCompleted += 1;
           continue;
@@ -245,6 +275,7 @@ export function createPushService(options: PushServiceOptions = {}) {
             sentReminderKeys.clear();
           }
           sentReminderKeys.add(dedupeKey);
+          await repo.markHabitReminded?.(candidate.habitId, todayDate);
         }
       }
 

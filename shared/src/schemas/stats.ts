@@ -155,7 +155,7 @@ export interface MilestonesResponseDto {
   streakFreeze: StreakFreezeQuotaDto;
 }
 
-export const ORUVA_EXPORT_SCHEMA_VERSION = 1 as const;
+export const ORUVA_EXPORT_SCHEMA_VERSION = 2 as const;
 
 export const statsExportFormatSchema = z.enum(['csv', 'json']);
 export type StatsExportFormat = z.infer<typeof statsExportFormatSchema>;
@@ -241,11 +241,20 @@ export const exportedHabitLogSchema = z.object({
   updatedAt: z.string().datetime({ message: 'Thời điểm cập nhật bản ghi không hợp lệ' }).optional(),
 });
 
+export const exportedStreakFreezeSchema = z.object({
+  habitId: z.string().min(1, 'Thiếu mã thói quen trong lá chắn').max(128, 'Mã thói quen quá dài'),
+  freezeDate: dateStringSchema,
+  monthKey: z
+    .string()
+    .regex(/^\d{4}-\d{2}$/, 'Tháng lá chắn không hợp lệ')
+    .optional(),
+});
+
 export const statsImportPayloadSchema = z.object({
   meta: z
     .object({
       app: z.literal('Oruva').optional(),
-      version: z.literal(1).default(1),
+      version: z.union([z.literal(1), z.literal(2)]).default(1),
       exportedAt: z.string().optional(),
       timezone: z.string().optional(),
       totalHabits: z.number().int().min(0).optional(),
@@ -259,6 +268,10 @@ export const statsImportPayloadSchema = z.object({
   logs: z
     .array(exportedHabitLogSchema)
     .max(50_000, 'Tối đa 50.000 lượt check-in mỗi lần nhập')
+    .default([]),
+  streakFreezes: z
+    .array(exportedStreakFreezeSchema)
+    .max(5_000, 'Tối đa 5.000 lượt lá chắn mỗi lần nhập')
     .default([]),
 });
 
@@ -303,10 +316,17 @@ export interface ExportedHabitLogDto {
   updatedAt: string;
 }
 
+export interface ExportedStreakFreezeDto {
+  habitId: string;
+  freezeDate: string;
+  monthKey: string;
+}
+
 export interface StatsExportJsonDto {
   meta: StatsExportMetaDto;
   habits: ExportedHabitDto[];
   logs: ExportedHabitLogDto[];
+  streakFreezes?: ExportedStreakFreezeDto[];
 }
 
 export interface StatsImportResponseDto {
@@ -314,4 +334,5 @@ export interface StatsImportResponseDto {
   mergedHabits: number;
   importedLogs: number;
   skippedLogs: number;
+  importedFreezes?: number;
 }

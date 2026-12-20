@@ -5,7 +5,7 @@ import type { HabitWithStreakDto, TodayHabitItemDto } from '@oruva/shared';
 import { Tooltip } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatViNumber, HABIT_COLOR_META, HABIT_ICON_MAP } from '@/lib/habitVisuals';
-import { SPRING_TACTILE } from '@/lib/motion';
+import { SPRING_TACTILE } from '@/lib/motionConfig';
 
 export interface TodayHabitCardProps {
   item: TodayHabitItemDto;

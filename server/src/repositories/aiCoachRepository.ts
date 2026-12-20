@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, lt } from 'drizzle-orm';
 import type { AiCoachReportDto, AiCoachSource } from '@oruva/shared';
 import { getDb } from '../db/client.js';
 import { aiCoachReports } from '../db/schema.js';
@@ -27,6 +27,7 @@ export interface AiCoachRepository {
     source: AiCoachSource;
     payload: AiCoachReportDto;
   }): Promise<StoredAiCoachReport>;
+  deleteReportsOlderThan?(cutoffDate: string): Promise<number>;
 }
 
 function mapRow(row: typeof aiCoachReports.$inferSelect): StoredAiCoachReport {
@@ -75,11 +76,7 @@ export function createDrizzleAiCoachRepository(): AiCoachRepository {
           updatedAt: now,
         })
         .onConflictDoUpdate({
-          target: [
-            aiCoachReports.userId,
-            aiCoachReports.reportDate,
-            aiCoachReports.windowDays,
-          ],
+          target: [aiCoachReports.userId, aiCoachReports.reportDate, aiCoachReports.windowDays],
           set: {
             source: input.source,
             payload: input.payload,
@@ -89,6 +86,16 @@ export function createDrizzleAiCoachRepository(): AiCoachRepository {
         .returning();
 
       return mapRow(row!);
+    },
+
+    async deleteReportsOlderThan(cutoffDate) {
+      const db = getDb();
+      const deleted = await db
+        .delete(aiCoachReports)
+        .where(lt(aiCoachReports.reportDate, cutoffDate))
+        .returning({ id: aiCoachReports.id });
+
+      return deleted.length;
     },
   };
 }

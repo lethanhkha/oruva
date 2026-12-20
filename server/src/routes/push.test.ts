@@ -366,5 +366,21 @@ describe('Web Push API & Timezone Scheduler (Đợt 8)', () => {
     const secondTick = await pushService.processDueReminders(tickTime);
     expect(secondTick.sent).toBe(0);
     expect(secondTick.skippedAlreadySent).toBe(2);
+
+    // Giả lập container restart (tạo PushService mới) nhưng DB đã lưu lastRemindedDate = '2026-12-14'
+    candidates[0]!.lastRemindedDate = '2026-12-14';
+    candidates[2]!.lastRemindedDate = '2026-12-14';
+    const restartedPushService = createPushService({
+      repo,
+      vapidPublicKey: 'TEST_PUBLIC_KEY',
+      vapidPrivateKey: 'TEST_PRIVATE_KEY',
+      sender: async (_sub, raw) => {
+        const parsed = JSON.parse(raw) as PushNotificationPayload;
+        sentTitles.push(parsed.title);
+      },
+    });
+    const afterRestartTick = await restartedPushService.processDueReminders(tickTime);
+    expect(afterRestartTick.sent).toBe(0);
+    expect(afterRestartTick.skippedAlreadySent).toBe(2);
   });
 });

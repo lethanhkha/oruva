@@ -9,6 +9,7 @@ import {
   ORUVA_EXPORT_SCHEMA_VERSION,
   type ExportedHabitDto,
   type ExportedHabitLogDto,
+  type ExportedStreakFreezeDto,
   type HabitDto,
   type HabitHeatmapDayDto,
   type HabitNoteItemDto,
@@ -48,7 +49,11 @@ const TIME_OF_DAY_EXPORT_LABELS = {
 
 function escapeCsvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
-  const text = String(value);
+  let text = String(value);
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+  if (/^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
   if (/[",\r\n]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
   }
@@ -132,7 +137,7 @@ function shiftYearMonth(
 ): { year: number; month: number } {
   const totalMonths = year * 12 + (month - 1) + deltaMonths;
   const nextYear = Math.floor(totalMonths / 12);
-  const nextMonth = ((totalMonths % 12) + 12) % 12 + 1;
+  const nextMonth = (((totalMonths % 12) + 12) % 12) + 1;
   return { year: nextYear, month: nextMonth };
 }
 
@@ -151,6 +156,21 @@ function enumerateDates(startDate: string, endDate: string): string[] {
     cursor = addDaysToDateString(cursor, 1);
   }
   return dates;
+}
+
+function getHabitEffectiveStartDate(
+  habit: StoredHabit,
+  habitLogs: StoredHabitLog[],
+  timezone: string,
+): string {
+  const createdDate = getDateStringInTimezone(habit.createdAt, timezone);
+  let earliest = createdDate;
+  for (const log of habitLogs) {
+    if (log.logDate < earliest) {
+      earliest = log.logDate;
+    }
+  }
+  return earliest;
 }
 
 export function createStatsService(options: StatsServiceOptions = {}) {
@@ -189,11 +209,13 @@ export function createStatsService(options: StatsServiceOptions = {}) {
       }
 
       const scheduleSets = new Map<string, Set<number>>();
+      const startDateByHabit = new Map<string, string>();
       const streakByHabit = new Map<string, { current: number; longest: number }>();
 
       for (const habit of activeHabits) {
         scheduleSets.set(habit.id, new Set(habit.scheduleDays));
         const habitLogs = logsByHabit.get(habit.id) ?? [];
+        startDateByHabit.set(habit.id, getHabitEffectiveStartDate(habit, habitLogs, timezone));
         const frozenDates = freezesByHabit.get(habit.id) ?? [];
         streakByHabit.set(
           habit.id,
@@ -208,7 +230,8 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         let completedBonus = 0;
 
         for (const habit of activeHabits) {
-          const isScheduled = scheduleSets.get(habit.id)!.has(weekday);
+          const startDate = startDateByHabit.get(habit.id)!;
+          const isScheduled = dateStr >= startDate && scheduleSets.get(habit.id)!.has(weekday);
           const isCompleted = logByHabitDate.get(`${habit.id}:${dateStr}`)?.completed === true;
 
           if (isScheduled) {
@@ -419,12 +442,14 @@ export function createStatsService(options: StatsServiceOptions = {}) {
       const topHabits: TopHabitStatDto[] = activeHabits
         .map((habit) => {
           const scheduleSet = scheduleSets.get(habit.id)!;
+          const effectiveStartDate = startDateByHabit.get(habit.id)!;
           let scheduledDays = 0;
           let completedScheduledDays = 0;
           let completedDays = 0;
 
           for (const dateStr of rangeDates) {
-            const isScheduled = scheduleSet.has(getIsoWeekday(dateStr));
+            const isScheduled =
+              dateStr >= effectiveStartDate && scheduleSet.has(getIsoWeekday(dateStr));
             const isCompleted = logByHabitDate.get(`${habit.id}:${dateStr}`)?.completed === true;
 
             if (isScheduled) {
@@ -530,13 +555,15 @@ export function createStatsService(options: StatsServiceOptions = {}) {
 
       // 30-day completion rate
       const scheduleSet = new Set(habit.scheduleDays);
+      const effectiveStartDate = getHabitEffectiveStartDate(habit, logs, timezone);
       const start30d = addDaysToDateString(todayDate, -29);
       const dates30d = enumerateDates(start30d, todayDate);
       let scheduledDays30d = 0;
       let completedDays30d = 0;
 
       for (const dateStr of dates30d) {
-        const isScheduled = scheduleSet.has(getIsoWeekday(dateStr));
+        const isScheduled =
+          dateStr >= effectiveStartDate && scheduleSet.has(getIsoWeekday(dateStr));
         const isCompleted = logByDate.get(dateStr)?.completed === true;
         if (isScheduled) {
           scheduledDays30d += 1;
@@ -554,7 +581,8 @@ export function createStatsService(options: StatsServiceOptions = {}) {
       const heatmapDates = enumerateDates(heatmapStart, todayDate);
       const heatmap: HabitHeatmapDayDto[] = heatmapDates.map((dateStr) => {
         const log = logByDate.get(dateStr);
-        const isScheduled = scheduleSet.has(getIsoWeekday(dateStr));
+        const isScheduled =
+          dateStr >= effectiveStartDate && scheduleSet.has(getIsoWeekday(dateStr));
         const value = log?.value ?? 0;
         const targetSnapshot = log?.targetSnapshot ?? habit.targetValue;
         const completed = log?.completed === true;
@@ -578,7 +606,9 @@ export function createStatsService(options: StatsServiceOptions = {}) {
       });
 
       const recentNotes: HabitNoteItemDto[] = logs
-        .filter((log) => log.note !== null && log.note.trim().length > 0 && log.logDate <= todayDate)
+        .filter(
+          (log) => log.note !== null && log.note.trim().length > 0 && log.logDate <= todayDate,
+        )
         .sort((a, b) => b.logDate.localeCompare(a.logDate))
         .slice(0, 20)
         .map((log) => ({
@@ -665,6 +695,7 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         const activeSchedules = activeHabits.map((h) => ({
           id: h.id,
           scheduleSet: new Set(h.scheduleDays),
+          effectiveStartDate: getHabitEffectiveStartDate(h, logsByHabit.get(h.id) ?? [], timezone),
         }));
 
         for (const dateStr of candidateDates) {
@@ -673,7 +704,7 @@ export function createStatsService(options: StatsServiceOptions = {}) {
           let completedScheduled = 0;
 
           for (const habit of activeSchedules) {
-            if (habit.scheduleSet.has(weekday)) {
+            if (dateStr >= habit.effectiveStartDate && habit.scheduleSet.has(weekday)) {
               scheduledCount += 1;
               if (completedByDateHabit.has(`${habit.id}:${dateStr}`)) {
                 completedScheduled += 1;
@@ -709,10 +740,11 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         repo.listHabitsByUser(userId, true),
       ]);
       const allHabits = [...activeHabits, ...archivedHabits];
-      const logs = await repo.findLogsByHabitIds(
-        userId,
-        allHabits.map((h) => h.id),
-      );
+      const allHabitIds = allHabits.map((h) => h.id);
+      const [logs, freezes] = await Promise.all([
+        repo.findLogsByHabitIds(userId, allHabitIds),
+        repo.findStreakFreezesByHabitIds(userId, allHabitIds),
+      ]);
 
       const now = getNow();
       const todayDate = getDateStringInTimezone(now, timezone);
@@ -725,12 +757,15 @@ export function createStatsService(options: StatsServiceOptions = {}) {
         const habitA = habitById.get(a.habitId);
         const habitB = habitById.get(b.habitId);
         if (!habitA || !habitB) return a.habitId.localeCompare(b.habitId);
-        return (
-          habitA.sortOrder - habitB.sortOrder || habitA.name.localeCompare(habitB.name, 'vi')
-        );
+        return habitA.sortOrder - habitB.sortOrder || habitA.name.localeCompare(habitB.name, 'vi');
       });
 
       if (format === 'json') {
+        const exportedFreezes: ExportedStreakFreezeDto[] = freezes.map((f) => ({
+          habitId: f.habitId,
+          freezeDate: f.freezeDate,
+          monthKey: f.monthKey,
+        }));
         const payload: StatsExportJsonDto = {
           meta: {
             app: 'Oruva',
@@ -742,6 +777,7 @@ export function createStatsService(options: StatsServiceOptions = {}) {
           },
           habits: allHabits.map(toExportedHabit),
           logs: sortedLogs.map(toExportedLog),
+          streakFreezes: exportedFreezes,
         };
 
         return {
@@ -793,106 +829,148 @@ export function createStatsService(options: StatsServiceOptions = {}) {
       };
     },
 
-    async importData(
-      userId: string,
-      payload: StatsImportPayload,
-    ): Promise<StatsImportResponseDto> {
-      const [activeHabits, archivedHabits] = await Promise.all([
-        repo.listHabitsByUser(userId, false),
-        repo.listHabitsByUser(userId, true),
-      ]);
-      const existingHabits = [...activeHabits, ...archivedHabits];
+    async importData(userId: string, payload: StatsImportPayload): Promise<StatsImportResponseDto> {
+      const executeImport = async (txRepo: HabitRepository): Promise<StatsImportResponseDto> => {
+        const [activeHabits, archivedHabits] = await Promise.all([
+          txRepo.listHabitsByUser(userId, false),
+          txRepo.listHabitsByUser(userId, true),
+        ]);
+        const existingHabits = [...activeHabits, ...archivedHabits];
 
-      // Ghép theo cặp (tên chuẩn hóa + loại), mỗi thói quen hiện có chỉ ghép tối đa 1 lần
-      const existingBuckets = new Map<string, StoredHabit[]>();
-      for (const habit of existingHabits) {
-        const key = `${habit.name.trim().toLowerCase()}::${habit.type}`;
-        const list = existingBuckets.get(key) ?? [];
-        list.push(habit);
-        existingBuckets.set(key, list);
-      }
+        // Ghép theo cặp (tên chuẩn hóa + loại), mỗi thói quen hiện có chỉ ghép tối đa 1 lần
+        const existingBuckets = new Map<string, StoredHabit[]>();
+        for (const habit of existingHabits) {
+          const key = `${habit.name.trim().toLowerCase()}::${habit.type}`;
+          const list = existingBuckets.get(key) ?? [];
+          list.push(habit);
+          existingBuckets.set(key, list);
+        }
 
-      const idMap = new Map<string, string>();
-      let importedHabits = 0;
-      let mergedHabits = 0;
+        const idMap = new Map<string, string>();
+        let importedHabits = 0;
+        let mergedHabits = 0;
 
-      for (const item of payload.habits) {
-        const key = `${item.name.trim().toLowerCase()}::${item.type}`;
-        const bucket = existingBuckets.get(key);
-        const matched = bucket?.shift();
+        for (const item of payload.habits) {
+          const key = `${item.name.trim().toLowerCase()}::${item.type}`;
+          const bucket = existingBuckets.get(key);
+          const matched = bucket?.shift();
 
-        if (matched) {
-          await repo.updateHabit(userId, matched.id, {
-            description: item.description ?? null,
-            targetValue: item.targetValue,
-            unit: item.unit ?? null,
-            stepValue: item.stepValue,
-            scheduleDays: item.scheduleDays,
-            timeOfDay: item.timeOfDay,
-            reminderTime: item.reminderTime ?? null,
-            colorToken: item.colorToken,
-            iconName: item.iconName,
-            sortOrder: item.sortOrder,
-          });
+          if (matched) {
+            await txRepo.updateHabit(userId, matched.id, {
+              description: item.description ?? null,
+              targetValue: item.targetValue,
+              unit: item.unit ?? null,
+              stepValue: item.stepValue,
+              scheduleDays: item.scheduleDays,
+              timeOfDay: item.timeOfDay,
+              reminderTime: item.reminderTime ?? null,
+              colorToken: item.colorToken,
+              iconName: item.iconName,
+              sortOrder: item.sortOrder,
+            });
 
-          if (matched.isArchived !== item.isArchived) {
-            await repo.setHabitArchived(userId, matched.id, item.isArchived);
+            if (matched.isArchived !== item.isArchived) {
+              await txRepo.setHabitArchived(userId, matched.id, item.isArchived);
+            }
+
+            idMap.set(item.id, matched.id);
+            mergedHabits += 1;
+          } else {
+            const created = await txRepo.createHabit({
+              userId,
+              name: item.name,
+              description: item.description ?? null,
+              type: item.type,
+              targetValue: item.targetValue,
+              unit: item.unit ?? null,
+              stepValue: item.stepValue,
+              scheduleDays: item.scheduleDays,
+              timeOfDay: item.timeOfDay,
+              reminderTime: item.reminderTime ?? null,
+              colorToken: item.colorToken,
+              iconName: item.iconName,
+              sortOrder: item.sortOrder,
+              isArchived: item.isArchived,
+              archivedAt: item.archivedAt ? new Date(item.archivedAt) : null,
+            });
+
+            idMap.set(item.id, created.id);
+            importedHabits += 1;
+          }
+        }
+
+        let importedLogs = 0;
+        let skippedLogs = 0;
+
+        for (const log of payload.logs) {
+          const targetHabitId = idMap.get(log.habitId);
+          if (!targetHabitId) {
+            skippedLogs += 1;
+            continue;
           }
 
-          idMap.set(item.id, matched.id);
-          mergedHabits += 1;
-        } else {
-          const created = await repo.createHabit({
+          await txRepo.upsertHabitLog({
+            habitId: targetHabitId,
             userId,
-            name: item.name,
-            description: item.description ?? null,
-            type: item.type,
-            targetValue: item.targetValue,
-            unit: item.unit ?? null,
-            stepValue: item.stepValue,
-            scheduleDays: item.scheduleDays,
-            timeOfDay: item.timeOfDay,
-            reminderTime: item.reminderTime ?? null,
-            colorToken: item.colorToken,
-            iconName: item.iconName,
-            sortOrder: item.sortOrder,
-            isArchived: item.isArchived,
-            archivedAt: item.archivedAt ? new Date(item.archivedAt) : null,
+            logDate: log.logDate,
+            value: log.value,
+            targetSnapshot: log.targetSnapshot,
+            completed: log.completed,
+            note: log.note ?? null,
           });
-
-          idMap.set(item.id, created.id);
-          importedHabits += 1;
-        }
-      }
-
-      let importedLogs = 0;
-      let skippedLogs = 0;
-
-      for (const log of payload.logs) {
-        const targetHabitId = idMap.get(log.habitId);
-        if (!targetHabitId) {
-          skippedLogs += 1;
-          continue;
+          importedLogs += 1;
         }
 
-        await repo.upsertHabitLog({
-          habitId: targetHabitId,
-          userId,
-          logDate: log.logDate,
-          value: log.value,
-          targetSnapshot: log.targetSnapshot,
-          completed: log.completed,
-          note: log.note ?? null,
-        });
-        importedLogs += 1;
-      }
+        let importedFreezes = 0;
+        const freezesInput = payload.streakFreezes ?? [];
+        if (freezesInput.length > 0) {
+          const targetHabitIds = Array.from(new Set(idMap.values()));
+          const existingFreezes = await txRepo.findStreakFreezesByHabitIds(userId, targetHabitIds);
+          const existingFreezeKeys = new Set(
+            existingFreezes.map((f) => `${f.habitId}:${f.freezeDate}`),
+          );
 
-      return {
-        importedHabits,
-        mergedHabits,
-        importedLogs,
-        skippedLogs,
+          for (const freeze of freezesInput) {
+            const targetHabitId = idMap.get(freeze.habitId);
+            if (!targetHabitId) continue;
+            const dedupeKey = `${targetHabitId}:${freeze.freezeDate}`;
+            if (existingFreezeKeys.has(dedupeKey)) continue;
+
+            const monthKey = freeze.monthKey ?? freeze.freezeDate.slice(0, 7);
+            if (txRepo.upsertStreakFreezeIgnoreConflict) {
+              const inserted = await txRepo.upsertStreakFreezeIgnoreConflict({
+                habitId: targetHabitId,
+                userId,
+                freezeDate: freeze.freezeDate,
+                monthKey,
+              });
+              if (inserted) {
+                existingFreezeKeys.add(dedupeKey);
+                importedFreezes += 1;
+              }
+            } else {
+              await txRepo.createStreakFreeze({
+                habitId: targetHabitId,
+                userId,
+                freezeDate: freeze.freezeDate,
+                monthKey,
+              });
+              existingFreezeKeys.add(dedupeKey);
+              importedFreezes += 1;
+            }
+          }
+        }
+
+        return {
+          importedHabits,
+          mergedHabits,
+          importedLogs,
+          skippedLogs,
+          importedFreezes,
+        };
       };
+
+      return repo.runInTransaction ? repo.runInTransaction(executeImport) : executeImport(repo);
     },
   };
 }

@@ -28,7 +28,7 @@ import {
   HABIT_ICON_MAP,
   HABIT_TIME_OF_DAY_META,
 } from '@/lib/habitVisuals';
-import { SPRING_NAV, STAGGER_CONTAINER, STAGGER_ITEM } from '@/lib/motion';
+import { SPRING_NAV, STAGGER_CONTAINER, STAGGER_ITEM } from '@/lib/motionConfig';
 
 export interface HabitsPageProps {
   onOpenCreateModal: () => void;

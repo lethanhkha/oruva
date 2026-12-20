@@ -127,7 +127,7 @@ function createInMemoryAuthRepository(): AuthRepository {
   };
 }
 
-function createInMemoryHabitRepository(): HabitRepository {
+function createInMemoryHabitRepository(nowFn: () => Date = () => new Date()): HabitRepository {
   const habitsMap = new Map<string, StoredHabit>();
   const logsMap = new Map<string, StoredHabitLog>();
   const freezesMap = new Map<string, StoredStreakFreeze>();
@@ -144,7 +144,7 @@ function createInMemoryHabitRepository(): HabitRepository {
       return habit;
     },
     async createHabit(input) {
-      const now = new Date();
+      const now = nowFn();
       const habit: StoredHabit = {
         id: crypto.randomUUID(),
         userId: input.userId,
@@ -301,7 +301,7 @@ function extractCookieHeader(response: Response): string {
 function setupCoachApp(geminiClient?: GeminiClientFn) {
   const now = () => new Date('2026-12-14T10:00:00+07:00');
   const authRepo = createInMemoryAuthRepository();
-  const habitRepo = createInMemoryHabitRepository();
+  const habitRepo = createInMemoryHabitRepository(now);
   const cacheRepo = createInMemoryAiCoachRepository();
   const authService = createAuthService({ repo: authRepo, bcryptRounds: 4 });
   const habitService = createHabitService({ repo: habitRepo, now });
@@ -465,5 +465,58 @@ describe('Oruva AI Habit Coach API (Đợt 9)', () => {
     expect(report.source).toBe('fallback');
     expect(report.suggestions.length).toBeGreaterThan(0);
     expect(failingGemini).toHaveBeenCalledTimes(1);
+  });
+
+  it('Phase 1: không báo bỏ lỡ cho ngày trước khi tạo thói quen và giới hạn tần suất /refresh', async () => {
+    const { app } = setupCoachApp(undefined);
+    const reg = await app.request('/api/v1/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'fresh-coach@oruva.app',
+        password: 'password123',
+        displayName: 'Fresh User',
+      }),
+    });
+    const cookie = extractCookieHeader(reg);
+
+    const hRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Uống nước sáng',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    const habit = ((await hRes.json()) as { habit: HabitWithStreakDto }).habit;
+
+    await app.request(`/api/v1/habits/${habit.id}/logs/2026-12-14`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ value: 1 }),
+    });
+
+    const coachRes = await app.request('/api/v1/stats/ai-coach?days=21', {
+      headers: { Cookie: cookie },
+    });
+    expect(coachRes.status).toBe(200);
+    const report = (await coachRes.json()) as AiCoachReportDto;
+    expect(report.overallRate).toBe(100);
+    expect(report.needsAttentionHabits[0]?.missedDays).toBe(0);
+
+    // Rate limit 5 requests / hour on POST /ai-coach/refresh
+    for (let i = 0; i < 5; i += 1) {
+      const okRefresh = await app.request('/api/v1/stats/ai-coach/refresh', {
+        method: 'POST',
+        headers: { Cookie: cookie },
+      });
+      expect(okRefresh.status).toBe(200);
+    }
+    const limitedRefresh = await app.request('/api/v1/stats/ai-coach/refresh', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+    });
+    expect(limitedRefresh.status).toBe(429);
   });
 });

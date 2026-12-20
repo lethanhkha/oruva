@@ -10,7 +10,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { SPRING_POPOVER } from '@/lib/motion';
+import { SPRING_POPOVER } from '@/lib/motionConfig';
 
 export type ToastTone = 'success' | 'error' | 'info';
 

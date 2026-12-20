@@ -10,7 +10,7 @@ import { PushNotificationCard } from '@/components/settings/PushNotificationCard
 import { Button, Card, Tooltip, useToast } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/cn';
-import { SPRING_NAV } from '@/lib/motion';
+import { SPRING_NAV } from '@/lib/motionConfig';
 
 const THEME_OPTIONS: {
   value: ThemePreference;

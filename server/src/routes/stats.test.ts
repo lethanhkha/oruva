@@ -130,7 +130,7 @@ function createInMemoryAuthRepository(): AuthRepository {
   };
 }
 
-function createInMemoryHabitRepository(): HabitRepository {
+function createInMemoryHabitRepository(nowFn: () => Date = () => new Date()): HabitRepository {
   const habitsMap = new Map<string, StoredHabit>();
   const logsMap = new Map<string, StoredHabitLog>();
   const freezesMap = new Map<string, StoredStreakFreeze>();
@@ -147,7 +147,7 @@ function createInMemoryHabitRepository(): HabitRepository {
       return habit;
     },
     async createHabit(input) {
-      const now = new Date();
+      const now = nowFn();
       const habit: StoredHabit = {
         id: crypto.randomUUID(),
         userId: input.userId,
@@ -297,7 +297,7 @@ function extractCookieHeader(response: Response): string {
 function createTestContext(fixedIsoDate = '2026-12-04T09:00:00+07:00') {
   const now = () => new Date(fixedIsoDate);
   const authRepo = createInMemoryAuthRepository();
-  const habitRepo = createInMemoryHabitRepository();
+  const habitRepo = createInMemoryHabitRepository(now);
   const authService = createAuthService({ repo: authRepo, bcryptRounds: 4 });
   const habitService = createHabitService({ repo: habitRepo, now });
   const statsService = createStatsService({ repo: habitRepo, now });
@@ -472,9 +472,10 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
     expect(detail.habit.id).toBe(habit.id);
     expect(detail.streak).toEqual({ current: 2, longest: 2 });
     expect(detail.totalCompletedDays).toBe(2);
-    expect(detail.scheduledDays30d).toBe(30);
+    // Habit created on 2026-12-04 with earliest log on 2026-12-02 -> 3 scheduled days (not 30)
+    expect(detail.scheduledDays30d).toBe(3);
     expect(detail.completedDays30d).toBe(2);
-    expect(detail.completionRate30d).toBe(7); // Math.round(2/30 * 100)
+    expect(detail.completionRate30d).toBe(67); // Math.round(2/3 * 100)
 
     const partialCell = detail.heatmap.find((d) => d.date === '2026-12-02');
     expect(partialCell?.percentage).toBe(50);
@@ -632,7 +633,7 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
     const jsonPayload = (await jsonRes.json()) as StatsExportJsonDto;
 
     expect(jsonPayload.meta.app).toBe('Oruva');
-    expect(jsonPayload.meta.version).toBe(1);
+    expect(jsonPayload.meta.version).toBe(2);
     expect(jsonPayload.meta.totalHabits).toBe(2);
     expect(jsonPayload.meta.totalLogs).toBe(2);
     expect(jsonPayload.habits).toHaveLength(2);
@@ -731,6 +732,7 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
       mergedHabits: 0,
       importedLogs: 2,
       skippedLogs: 0,
+      importedFreezes: 0,
     });
 
     // Kiểm tra B đã có đủ thói quen (active + archived) và logs
@@ -769,6 +771,7 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
       mergedHabits: 2,
       importedLogs: 2,
       skippedLogs: 0,
+      importedFreezes: 0,
     });
 
     // Validation & Auth
@@ -969,5 +972,145 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
       usedThisMonth: 0,
       remaining: 2,
     });
+  });
+
+  it('Phase 1: không phạt các ngày trước createdAt trong Overview & Detail và chặn CSV Formula Injection', async () => {
+    const { app, registerUser } = createTestContext('2026-12-12T10:00:00+07:00');
+    const cookie = await registerUser('newbie@oruva.app', 'Newbie');
+
+    const createRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        name: '=SUM(1+1)',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    });
+    const habit = ((await createRes.json()) as { habit: HabitWithStreakDto }).habit;
+
+    await app.request(`/api/v1/habits/${habit.id}/logs/2026-12-12`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ value: 1, note: '+cmd|calc' }),
+    });
+
+    const overviewRes = await app.request('/api/v1/stats/overview?range=week', {
+      headers: { Cookie: cookie },
+    });
+    expect(overviewRes.status).toBe(200);
+    const overview = (await overviewRes.json()) as StatsOverviewResponseDto;
+    expect(overview.summary.completionRate).toBe(100);
+    expect(overview.topHabits[0]?.completionRate).toBe(100);
+
+    const detailRes = await app.request(`/api/v1/stats/habits/${habit.id}?months=3`, {
+      headers: { Cookie: cookie },
+    });
+    const detail = (await detailRes.json()) as HabitStatsResponseDto;
+    expect(detail.scheduledDays30d).toBe(1);
+    expect(detail.completionRate30d).toBe(100);
+
+    const csvRes = await app.request('/api/v1/stats/export?format=csv', {
+      headers: { Cookie: cookie },
+    });
+    const csvText = new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+      new Uint8Array(await csvRes.arrayBuffer()),
+    );
+    expect(csvText).toContain("'=SUM(1+1)");
+    expect(csvText).toContain("'+cmd|calc");
+  });
+
+  it('Phase 1: Export/Import JSON v2 bảo toàn streakFreezes và CSRF Origin chặn request khác host', async () => {
+    const authRepo = createInMemoryAuthRepository();
+    const habitRepo = createInMemoryHabitRepository(() => new Date('2026-12-12T10:00:00+07:00'));
+    const authService = createAuthService({ repo: authRepo, bcryptRounds: 4 });
+    const habitService = createHabitService({
+      repo: habitRepo,
+      now: () => new Date('2026-12-12T10:00:00+07:00'),
+    });
+    const statsService = createStatsService({
+      repo: habitRepo,
+      now: () => new Date('2026-12-12T10:00:00+07:00'),
+    });
+    const app = createApp({
+      auth: { authService, cookieName: 'oruva_session' },
+      habitService,
+      statsService,
+      csrf: { enforce: true },
+    });
+
+    const regA = await app.request('/api/v1/auth/register', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Host: 'oruva.test',
+        Origin: 'https://oruva.test',
+      },
+      body: JSON.stringify({
+        email: 'csrf-a@oruva.app',
+        password: 'password123',
+        displayName: 'User A',
+      }),
+    });
+    expect(regA.status).toBe(201);
+    const cookieA = extractCookieHeader(regA);
+
+    // Cross-origin POST -> 403 CSRF_ORIGIN_MISMATCH
+    const evilPost = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Host: 'oruva.test',
+        Origin: 'https://evil.example',
+        Cookie: cookieA,
+      },
+      body: JSON.stringify({ name: 'Test', type: 'boolean', scheduleDays: [1, 2, 3, 4, 5, 6, 7] }),
+    });
+    expect(evilPost.status).toBe(403);
+
+    // Same-origin habit + log + freeze -> export -> import to B
+    const hRes = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Host: 'oruva.test', Cookie: cookieA },
+      body: JSON.stringify({ name: 'Đọc sách', type: 'boolean', scheduleDays: [1, 2, 3, 4, 5, 6, 7] }),
+    });
+    const habit = ((await hRes.json()) as { habit: HabitWithStreakDto }).habit;
+    await app.request(`/api/v1/habits/${habit.id}/logs/2026-12-10`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Host: 'oruva.test', Cookie: cookieA },
+      body: JSON.stringify({ value: 1 }),
+    });
+    const freezeRes = await app.request(`/api/v1/habits/${habit.id}/streak-freeze`, {
+      method: 'POST',
+      headers: { Host: 'oruva.test', Cookie: cookieA },
+    });
+    expect(freezeRes.status).toBe(201);
+
+    const exportRes = await app.request('/api/v1/stats/export?format=json', {
+      headers: { Host: 'oruva.test', Cookie: cookieA },
+    });
+    const exported = (await exportRes.json()) as StatsExportJsonDto;
+    expect(exported.streakFreezes).toHaveLength(1);
+    expect(exported.streakFreezes?.[0]?.freezeDate).toBe('2026-12-11');
+
+    const regB = await app.request('/api/v1/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Host: 'oruva.test' },
+      body: JSON.stringify({
+        email: 'csrf-b@oruva.app',
+        password: 'password123',
+        displayName: 'User B',
+      }),
+    });
+    const cookieB = extractCookieHeader(regB);
+
+    const importRes = await app.request('/api/v1/stats/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Host: 'oruva.test', Cookie: cookieB },
+      body: JSON.stringify(exported),
+    });
+    expect(importRes.status).toBe(200);
+    const importResult = (await importRes.json()) as StatsImportResponseDto;
+    expect(importResult.importedFreezes).toBe(1);
   });
 });

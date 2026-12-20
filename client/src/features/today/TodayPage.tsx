@@ -36,7 +36,8 @@ import {
   TIME_OF_DAY_ORDER,
   WEEKDAY_OPTIONS,
 } from '@/lib/habitVisuals';
-import { AnimatedNumber, EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motion';
+import { AnimatedNumber } from '@/lib/motion';
+import { EASE_OUT_EXPO, SPRING_NAV } from '@/lib/motionConfig';
 
 export interface TodayPageProps {
   onOpenCreateModal: () => void;

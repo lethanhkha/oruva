@@ -6,7 +6,7 @@ import { useAuthUser, useLogout } from '@/api/auth';
 import { useStatsOverview } from '@/api/stats';
 import { UserAvatar, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { SPRING_POPOVER } from '@/lib/motion';
+import { SPRING_POPOVER } from '@/lib/motionConfig';
 
 export interface ProfileMenuProps {
   compact?: boolean;

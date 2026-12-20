@@ -8,6 +8,7 @@ import {
 } from '@oruva/shared';
 import { AppError } from '../lib/errors.js';
 import { createAuthMiddleware, type AuthVariables } from '../middleware/authMiddleware.js';
+import { createRateLimitMiddleware } from '../middleware/rateLimit.js';
 import type { AiCoachService } from '../services/aiCoachService.js';
 import type { AuthService } from '../services/authService.js';
 import type { StatsService } from '../services/statsService.js';
@@ -22,6 +23,20 @@ export type StatsRouteDeps = {
 export function createStatsRoutes(deps: StatsRouteDeps) {
   const router = new Hono<{ Variables: AuthVariables }>();
   const requireAuth = createAuthMiddleware(deps.authService, deps.cookieName);
+
+  const aiRefreshRateLimit = createRateLimitMiddleware({
+    maxRequests: 5,
+    windowMs: 60 * 60 * 1000,
+    keyPrefix: 'ai-refresh',
+    keyGenerator: (c) => c.get('user')?.id ?? 'anon',
+  });
+
+  const importRateLimit = createRateLimitMiddleware({
+    maxRequests: 5,
+    windowMs: 15 * 60 * 1000,
+    keyPrefix: 'stats-import',
+    keyGenerator: (c) => c.get('user')?.id ?? 'anon',
+  });
 
   router.use('*', requireAuth);
 
@@ -56,7 +71,7 @@ export function createStatsRoutes(deps: StatsRouteDeps) {
     return c.json(report, 200);
   });
 
-  router.post('/ai-coach/refresh', async (c) => {
+  router.post('/ai-coach/refresh', aiRefreshRateLimit, async (c) => {
     if (!deps.aiCoachService) {
       throw new AppError(503, 'AI_COACH_UNAVAILABLE', 'Trợ lý Oruva AI hiện chưa sẵn sàng');
     }
@@ -93,7 +108,7 @@ export function createStatsRoutes(deps: StatsRouteDeps) {
     return c.body(result.body, 200);
   });
 
-  router.post('/import', async (c) => {
+  router.post('/import', importRateLimit, async (c) => {
     const user = c.get('user');
     let rawBody: unknown;
     try {
