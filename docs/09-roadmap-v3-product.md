@@ -11,7 +11,7 @@
 | :---: | :--- | :---: | :---: |
 | **Phase 1** | **Độ chính xác dữ liệu, Bảo mật & Ổn định nền tảng** | P0 | `[x]` |
 | **Phase 2** | **Luồng Tài khoản (Resend + Google OAuth + Xóa tài khoản), Landing Page & Legal** | P0 | `[x]` |
-| **Phase 3** | **Chiều sâu Habit Science, Actionable AI & True Offline-First PWA** | P1 | `[ ]` |
+| **Phase 3** | **Chiều sâu Habit Science, Actionable AI & True Offline-First PWA** | P1 | `[x]` |
 | **Phase 4** | **Observability, Kiểm thử E2E & GitHub Actions CI/CD** | P1/P2 | `[ ]` |
 
 ---

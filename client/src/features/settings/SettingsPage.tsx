@@ -1,13 +1,25 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowRight, BookOpen, Globe, Monitor, Moon, Palette, Sun, User } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Download,
+  Globe,
+  Monitor,
+  Moon,
+  Palette,
+  Smartphone,
+  Sun,
+  User,
+} from 'lucide-react';
 import { COMMON_TIMEZONES, type ThemePreference } from '@oruva/shared';
 import { useAuthUser, useUpdateProfile } from '@/api/auth';
 import { ApiError } from '@/api/http';
 import { DataPortabilityControls } from '@/components/data/DataPortabilityControls';
 import { PushNotificationCard } from '@/components/settings/PushNotificationCard';
 import { Button, Card, Tooltip, useToast } from '@/components/ui';
+import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/cn';
 import { SPRING_NAV } from '@/lib/motionConfig';
@@ -48,6 +60,7 @@ export function SettingsPage() {
   const { showToast } = useToast();
 
   const updateProfileMutation = useUpdateProfile();
+  const { canInstall, isInstalled, promptInstall } = usePwaInstall();
   const [timezone, setTimezone] = useState(user?.timezone ?? 'Asia/Ho_Chi_Minh');
 
   useEffect(() => {
@@ -255,6 +268,28 @@ export function SettingsPage() {
           </Card>
 
           <DataPortabilityControls variant="card" />
+
+          <Card padding="lg" className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Smartphone className="h-4 w-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              <h2 className="text-headline-md text-text-primary">Ứng dụng cài đặt (PWA)</h2>
+            </div>
+            <p className="text-xs leading-relaxed text-text-secondary">
+              {isInstalled
+                ? 'Oruva đang chạy ở chế độ ứng dụng độc lập trên thiết bị của bạn.'
+                : 'Cài Oruva lên màn hình chính để mở nhanh 1 chạm, hỗ trợ ngoại tuyến và nhận thông báo đẩy mượt mà hơn.'}
+            </p>
+            {canInstall && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void promptInstall()}
+              >
+                <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Cài đặt Oruva lên thiết bị</span>
+              </Button>
+            )}
+          </Card>
         </div>
       </div>
     </div>

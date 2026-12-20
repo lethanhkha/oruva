@@ -16,6 +16,7 @@ import type {
 import { ApiError, apiFetch } from './http';
 import { useTheme } from '@/hooks/useTheme';
 import { offlineQueue } from '@/lib/offlineQueue';
+import { clearPersistedQueryCache } from '@/lib/queryCachePersistence';
 
 export const AUTH_QUERY_KEY = ['auth', 'me'] as const;
 export const AUTH_SESSIONS_QUERY_KEY = ['auth', 'sessions'] as const;
@@ -88,6 +89,7 @@ export function useLogout() {
       }),
     onSuccess: () => {
       void offlineQueue.clear();
+      void clearPersistedQueryCache();
       queryClient.setQueryData(AUTH_QUERY_KEY, null);
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
     },
@@ -216,6 +218,7 @@ export function useDeleteAccount() {
       }),
     onSuccess: () => {
       void offlineQueue.clear();
+      void clearPersistedQueryCache();
       queryClient.setQueryData(AUTH_QUERY_KEY, null);
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
     },

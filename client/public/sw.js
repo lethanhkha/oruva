@@ -2,7 +2,7 @@
 /* Oruva Service Worker for PWA installability & Web Push Notifications.
  * Never caches /api/* requests to guarantee fresh multi-device sync.
  */
-const CACHE_NAME = 'oruva-shell-v2';
+const CACHE_NAME = 'oruva-shell-v3';
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -10,9 +10,14 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) => cache.addAll(SHELL_ASSETS))
-      .catch(() => undefined)
-      .then(() => self.skipWaiting()),
+      .catch(() => undefined),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -35,7 +40,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for navigation & assets, falling back to cache when offline
+  // Cache-first for immutable hashed Vite assets (/assets/*)
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            void caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        });
+      }),
+    );
+    return;
+  }
+
+  // Network-first for navigation & other static files, falling back to cache when offline
   event.respondWith(
     fetch(request).catch(async () => {
       const cached = await caches.match(request);
