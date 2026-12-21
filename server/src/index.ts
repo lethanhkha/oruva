@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { addDaysToDateString, getDateStringInTimezone } from '@oruva/shared';
 import { getEnv } from './config/env.js';
 import { closePool } from './db/client.js';
+import { logger } from './lib/logger.js';
 import { createDrizzleAiCoachRepository } from './repositories/aiCoachRepository.js';
 import { createDrizzleAuthRepository } from './repositories/authRepository.js';
 import { createPushService } from './services/pushService.js';
@@ -24,21 +25,21 @@ const cleanupExpired = async () => {
   try {
     const removed = await authRepo.deleteExpiredSessions();
     if (removed > 0) {
-      console.log(`[oruva] Cleaned up ${removed} expired session(s)`);
+      logger.info('Cleaned up expired sessions', { count: removed });
     }
 
     const removedTokens = (await authRepo.deleteExpiredAuthTokens?.()) ?? 0;
     if (removedTokens > 0) {
-      console.log(`[oruva] Cleaned up ${removedTokens} expired auth token(s)`);
+      logger.info('Cleaned up expired auth tokens', { count: removedTokens });
     }
 
     const cutoffDate = addDaysToDateString(getDateStringInTimezone(new Date(), 'UTC'), -30);
     const removedReports = (await aiCoachRepo.deleteReportsOlderThan?.(cutoffDate)) ?? 0;
     if (removedReports > 0) {
-      console.log(`[oruva] Cleaned up ${removedReports} old AI Coach report(s)`);
+      logger.info('Cleaned up old AI Coach reports', { count: removedReports });
     }
   } catch (error) {
-    console.error('[oruva] Failed to clean up expired data:', error);
+    logger.error('Failed to clean up expired data', { error });
   }
 };
 
@@ -51,12 +52,13 @@ const runPushReminders = async () => {
   try {
     const result = await pushService.processDueReminders();
     if (result.sent > 0) {
-      console.log(
-        `[oruva] Sent ${result.sent} push reminder(s) (skipped completed: ${result.skippedCompleted})`,
-      );
+      logger.info('Sent push reminders', {
+        sent: result.sent,
+        skippedCompleted: result.skippedCompleted,
+      });
     }
   } catch (error) {
-    console.error('[oruva] Failed to process push reminders:', error);
+    logger.error('Failed to process push reminders', { error });
   }
 };
 
@@ -73,16 +75,16 @@ const server = serve(
     port: env.PORT,
   },
   (info) => {
-    console.log(`[oruva] Server listening on http://localhost:${info.port}`);
+    logger.info('Server listening', { port: info.port, url: `http://localhost:${info.port}` });
   },
 );
 
 async function shutdown(signal: string) {
-  console.log(`[oruva] Received ${signal}, shutting down gracefully...`);
+  logger.info('Received shutdown signal', { signal });
   clearInterval(cleanupTimer);
   if (pushTimer) clearInterval(pushTimer);
   const forceExitTimer = setTimeout(() => {
-    console.error('[oruva] Forced exit after 10s shutdown timeout');
+    logger.error('Forced exit after 10s shutdown timeout');
     process.exit(1);
   }, 10_000);
   forceExitTimer.unref();

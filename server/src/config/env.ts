@@ -32,6 +32,8 @@ const envSchema = z.object({
   AI_FALLBACK_BASE_URL: z.string().trim().optional().default('https://api.cerebras.ai/v1'),
   AI_FALLBACK_API_KEY: z.string().trim().optional().default(''),
   AI_FALLBACK_MODEL: z.string().trim().optional().default('gpt-oss-120b'),
+  LOG_LEVEL: z.enum(['info', 'warn', 'error']).default('info'),
+  ERROR_WEBHOOK_URL: z.string().trim().optional().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;

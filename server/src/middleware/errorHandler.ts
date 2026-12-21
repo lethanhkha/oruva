@@ -2,8 +2,15 @@ import type { ErrorHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { ZodError } from 'zod';
 import { AppError } from '../lib/errors.js';
+import { logger, notifyErrorWebhook } from '../lib/logger.js';
+import { REQUEST_ID_HEADER } from './requestLogger.js';
 
 export const errorHandler: ErrorHandler = (err, c) => {
+  const requestId = c.get('requestId' as never) as string | undefined;
+  if (requestId) {
+    c.header(REQUEST_ID_HEADER, requestId);
+  }
+
   if (err instanceof AppError) {
     return c.json(
       {
@@ -51,12 +58,26 @@ export const errorHandler: ErrorHandler = (err, c) => {
     );
   }
 
-  console.error('[oruva] Unhandled error:', err);
+  logger.error('Unhandled server error', {
+    requestId,
+    method: c.req.method,
+    path: c.req.path,
+    error: err,
+  });
+  void notifyErrorWebhook({
+    requestId,
+    method: c.req.method,
+    path: c.req.path,
+    message: err instanceof Error ? err.message : 'Unhandled server error',
+    error: err,
+  });
+
   return c.json(
     {
       error: {
         code: 'INTERNAL_SERVER_ERROR',
         message: 'Đã có lỗi xảy ra trên hệ thống. Vui lòng thử lại sau.',
+        ...(requestId ? { requestId } : {}),
       },
     },
     500,

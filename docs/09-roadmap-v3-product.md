@@ -49,6 +49,19 @@
 ---
 
 ## Phase 4 — Observability, Kiểm Thử Tự Động & CI/CD (P1/P2)
-- Structured JSON Logger + `X-Request-Id` và tùy chọn hook Error Tracking.
-- Playwright E2E smoke suite cho các luồng cốt lõi.
-- GitHub Actions CI (`.github/workflows/ci.yml`) chạy `typecheck`, `lint`, `format:check`, `test`, `build`.
+> **Quyết định đã chốt (20/12/2026):** Dùng **Webhook nhẹ (`ERROR_WEBHOOK_URL`)** thay cho Sentry để giữ RAM container 192 MiB nhẹ nhàng; chạy **Playwright E2E ở local + kích hoạt thủ công (`workflow_dispatch`)** trên GitHub Actions để giữ tốc độ auto-deploy ~3 phút.
+
+### Lịch trình 3 ngày (21/12 – 23/12/2026)
+- **Ngày 1 — Thứ Hai, 21/12/2026 (Observability & Error Tracking):**
+  - `[x]` Tạo Structured JSON Logger zero-dependency (`server/src/lib/logger.ts`) tự động ẩn (`redact`) trường nhạy cảm (`password`, `token`, `cookie`, `authorization`, `secret`).
+  - `[x]` Bổ sung middleware `requestLogger` (`server/src/middleware/requestLogger.ts`) gắn mã truy vết `X-Request-Id`, đo `durationMs`, và log 1 dòng JSON cho `/api/*`.
+  - `[x]` Thêm biến tùy chọn `LOG_LEVEL` và `ERROR_WEBHOOK_URL` vào `server/src/config/env.ts` & `.env.example`; gửi cảnh báo lỗi 5xx async không chặn request.
+  - `[x]` Cập nhật `errorHandler.ts` & `app.ts` trả `requestId` trong lỗi 500; bổ sung unit test cho `X-Request-Id` trong `server/src/routes/health.test.ts`.
+- **Ngày 2 — Thứ Ba, 22/12/2026 (Playwright E2E Smoke Suite):**
+  - `[ ]` Cài `@playwright/test`, thêm script `npm run test:e2e` trong `package.json` và tạo `playwright.config.ts`.
+  - `[ ]` Viết `tests/e2e/core-flows.spec.ts` phủ 5 luồng: (1) Landing → Đăng ký → Onboarding 3 bước, (2) Flexible Habits (`boolean`, `weekly_target`, `at_most`) → Check-in + Undo Toast, (3) Tìm kiếm/lọc/lưu trữ trên `/habits`, (4) Heatmap + AI Coach + Export + Share PNG trên `/insights`, (5) Đổi theme `/settings` + `/profile` + đăng xuất/đăng nhập lại.
+- **Ngày 3 — Thứ Tư, 23/12/2026 (Hoàn thiện CI/CD & Chốt v3.0):**
+  - `[ ]` Chuẩn hóa format toàn repo (`npm run format`) và bật gate `npm run format:check` trong `.github/workflows/ci-cd.yml`.
+  - `[ ]` Thêm tùy chọn chạy E2E thủ công (`workflow_dispatch`), nâng cấp `actions/checkout` & `actions/setup-node` hết cảnh báo Node 20 deprecation.
+  - `[ ]` Mở rộng post-deploy smoke test kiểm tra HTTP 200 cho `/`, `/api/v1/health`, `/manifest.webmanifest` và `/sw.js`.
+  - `[ ]` Chạy full kiểm thử (`typecheck`, `lint`, `format:check`, `test`, `test:e2e`, `build`), deploy production và đánh dấu `[x]` Phase 4.

@@ -8,6 +8,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { getEnv } from './config/env.js';
 import { createCsrfOriginMiddleware, type CsrfOriginOptions } from './middleware/csrfOrigin.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { createRequestLoggerMiddleware } from './middleware/requestLogger.js';
 import { createAuthRoutes, type AuthRouteDeps } from './routes/auth.js';
 import { createHabitRoutes } from './routes/habits.js';
 import { createHealthRoute, type HealthDeps } from './routes/health.js';
@@ -74,6 +75,7 @@ export function createApp(deps: AppDeps = {}) {
     });
 
   app.use('*', secureHeaders());
+  app.use('*', createRequestLoggerMiddleware());
   app.onError(errorHandler);
 
   app.use('/api/*', createCsrfOriginMiddleware(deps.csrf));
