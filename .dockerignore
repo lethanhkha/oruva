@@ -9,4 +9,8 @@ node_modules
 **/dist
 docs
 docker-compose.dev.yml
+tests
+playwright-report
+test-results
+playwright.config.ts
 *.log
