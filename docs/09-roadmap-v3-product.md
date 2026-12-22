@@ -58,8 +58,8 @@
   - `[x]` Thêm biến tùy chọn `LOG_LEVEL` và `ERROR_WEBHOOK_URL` vào `server/src/config/env.ts` & `.env.example`; gửi cảnh báo lỗi 5xx async không chặn request.
   - `[x]` Cập nhật `errorHandler.ts` & `app.ts` trả `requestId` trong lỗi 500; bổ sung unit test cho `X-Request-Id` trong `server/src/routes/health.test.ts`.
 - **Ngày 2 — Thứ Ba, 22/12/2026 (Playwright E2E Smoke Suite):**
-  - `[ ]` Cài `@playwright/test`, thêm script `npm run test:e2e` trong `package.json` và tạo `playwright.config.ts`.
-  - `[ ]` Viết `tests/e2e/core-flows.spec.ts` phủ 5 luồng: (1) Landing → Đăng ký → Onboarding 3 bước, (2) Flexible Habits (`boolean`, `weekly_target`, `at_most`) → Check-in + Undo Toast, (3) Tìm kiếm/lọc/lưu trữ trên `/habits`, (4) Heatmap + AI Coach + Export + Share PNG trên `/insights`, (5) Đổi theme `/settings` + `/profile` + đăng xuất/đăng nhập lại.
+  - `[x]` Cài `@playwright/test`, thêm script `npm run test:e2e` trong `package.json` và tạo `playwright.config.ts`.
+  - `[x]` Viết `tests/e2e/core-flows.spec.ts` phủ 5 luồng: (1) Landing → Đăng ký → Onboarding 3 bước, (2) Flexible Habits (`boolean`, `weekly_target`, `at_most`) → Check-in + Undo Toast, (3) Tìm kiếm/lọc/lưu trữ trên `/habits`, (4) Heatmap + AI Coach + Export + Share PNG trên `/insights`, (5) Đổi theme `/settings` + `/profile` + đăng xuất/đăng nhập lại.
 - **Ngày 3 — Thứ Tư, 23/12/2026 (Hoàn thiện CI/CD & Chốt v3.0):**
   - `[ ]` Chuẩn hóa format toàn repo (`npm run format`) và bật gate `npm run format:check` trong `.github/workflows/ci-cd.yml`.
   - `[ ]` Thêm tùy chọn chạy E2E thủ công (`workflow_dispatch`), nâng cấp `actions/checkout` & `actions/setup-node` hết cảnh báo Node 20 deprecation.

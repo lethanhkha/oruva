@@ -8,6 +8,8 @@ build/
 .vite/
 *.tsbuildinfo
 coverage/
+playwright-report/
+test-results/
 
 # Environment variables & secrets (NEVER commit)
 .env
