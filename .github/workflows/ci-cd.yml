@@ -120,7 +120,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy:
-    name: Deploy to Production VPS
+    name: Zero-Downtime Deploy to VPS
     needs: build-and-push
     runs-on: ubuntu-latest
     concurrency:
@@ -172,8 +172,8 @@ jobs:
           PREV_IMAGE_ID=$(docker images -q "${IMAGE}:latest" || true)
 
           docker compose pull oruva-web
-          if ! docker compose up -d oruva-web; then
-            echo "::error::Deploy failed! Attempting rollback..."
+          if ! docker rollout oruva-web; then
+            echo "::error::Rollout failed! Attempting rollback..."
             if [ -n "$PREV_IMAGE_ID" ]; then
               docker tag "$PREV_IMAGE_ID" "${IMAGE}:latest"
               docker compose up -d oruva-web
@@ -182,7 +182,7 @@ jobs:
           fi
 
           docker image prune -f >/dev/null || true
-          docker ps --filter "name=app-oruva-web" --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
+          docker ps --filter "name=oruva-web" --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
           EOF
 
       - name: Verify production healthcheck
