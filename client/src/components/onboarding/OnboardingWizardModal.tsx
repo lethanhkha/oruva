@@ -1,8 +1,5 @@
 import { useState } from 'react';
-import {
-  QUICK_HABIT_TEMPLATES,
-  type HabitTimeOfDay,
-} from '@oruva/shared';
+import { QUICK_HABIT_TEMPLATES, type HabitTimeOfDay } from '@oruva/shared';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import { useCreateHabit } from '@/api/habits';
 import { Button, Modal, useToast } from '@/components/ui';

@@ -1,12 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -80,13 +73,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               )}
             >
               {toast.tone === 'success' && (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0 text-accent"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               )}
               {toast.tone === 'error' && (
-                <AlertCircle className="h-4 w-4 shrink-0 text-danger" strokeWidth={1.75} aria-hidden="true" />
+                <AlertCircle
+                  className="h-4 w-4 shrink-0 text-danger"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               )}
               {toast.tone === 'info' && (
-                <Info className="h-4 w-4 shrink-0 text-text-secondary" strokeWidth={1.75} aria-hidden="true" />
+                <Info
+                  className="h-4 w-4 shrink-0 text-text-secondary"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               )}
 
               <span className="min-w-0 flex-1 leading-snug">{toast.message}</span>

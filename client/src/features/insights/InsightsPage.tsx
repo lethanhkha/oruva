@@ -71,9 +71,8 @@ export function InsightsPage() {
 
   const hasAnyActivity =
     data !== undefined &&
-    (data.summary.activeHabitsCount > 0 &&
-      (data.summary.totalCompletedCheckins > 0 ||
-        data.heatmap.some((d) => d.completedCount > 0)));
+    data.summary.activeHabitsCount > 0 &&
+    (data.summary.totalCompletedCheckins > 0 || data.heatmap.some((d) => d.completedCount > 0));
 
   return (
     <div className="space-y-5">
@@ -155,9 +154,7 @@ export function InsightsPage() {
                   }}
                   className={cn(
                     'relative min-h-[40px] cursor-pointer rounded-lg px-4 text-sm font-semibold transition-colors',
-                    active
-                      ? 'text-accent-on'
-                      : 'text-text-secondary hover:text-text-primary',
+                    active ? 'text-accent-on' : 'text-text-secondary hover:text-text-primary',
                   )}
                 >
                   {active && (
@@ -215,9 +212,7 @@ export function InsightsPage() {
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" strokeWidth={1.75} />
               <div>
-                <p className="text-sm font-semibold text-danger">
-                  Không thể tải dữ liệu thống kê
-                </p>
+                <p className="text-sm font-semibold text-danger">Không thể tải dữ liệu thống kê</p>
                 <p className="mt-0.5 text-xs text-text-secondary">
                   {statsQuery.error instanceof Error
                     ? statsQuery.error.message

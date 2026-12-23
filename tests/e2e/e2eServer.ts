@@ -17,7 +17,10 @@ import type {
   StoredHabitLog,
   StoredStreakFreeze,
 } from '../../server/src/repositories/habitRepository.js';
-import type { PushRepository, StoredPushSubscription } from '../../server/src/repositories/pushRepository.js';
+import type {
+  PushRepository,
+  StoredPushSubscription,
+} from '../../server/src/repositories/pushRepository.js';
 import { createAiCoachService } from '../../server/src/services/aiCoachService.js';
 import { createAuthService } from '../../server/src/services/authService.js';
 import { createHabitService } from '../../server/src/services/habitService.js';

@@ -18,8 +18,7 @@ const variantClasses: Record<ButtonVariant, string> = {
     'bg-surface-muted text-text-primary border border-border-subtle hover:border-border-hover hover:bg-surface active:scale-[0.98]',
   ghost:
     'bg-transparent text-text-secondary border border-transparent hover:bg-surface-muted hover:text-text-primary active:scale-[0.98]',
-  danger:
-    'bg-danger text-white border border-transparent hover:opacity-90 active:scale-[0.98]',
+  danger: 'bg-danger text-white border border-transparent hover:opacity-90 active:scale-[0.98]',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -30,7 +29,16 @@ const sizeClasses: Record<ButtonSize, string> = {
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { className, variant = 'primary', size = 'md', loading = false, disabled, children, type = 'button', ...props },
+  {
+    className,
+    variant = 'primary',
+    size = 'md',
+    loading = false,
+    disabled,
+    children,
+    type = 'button',
+    ...props
+  },
   ref,
 ) {
   return (
@@ -47,7 +55,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       )}
       {...props}
     >
-      {loading && <Loader2 className="h-4 w-4 animate-spin shrink-0" strokeWidth={1.75} aria-hidden="true" />}
+      {loading && (
+        <Loader2 className="h-4 w-4 animate-spin shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      )}
       {children}
     </button>
   );

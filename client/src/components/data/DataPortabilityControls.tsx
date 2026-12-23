@@ -136,7 +136,11 @@ export function DataPortabilityControls({ variant }: DataPortabilityControlsProp
             disabled={exportingFormat !== null || importMutation.isPending}
             onClick={() => void handleExport('csv')}
           >
-            <FileSpreadsheet className="h-4 w-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+            <FileSpreadsheet
+              className="h-4 w-4 text-accent"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>Tải CSV</span>
           </Button>
           <Button
@@ -170,12 +174,16 @@ export function DataPortabilityControls({ variant }: DataPortabilityControlsProp
     <Card padding="lg" className="space-y-4">
       {hiddenFileInput}
       <div className="flex items-start gap-2.5">
-        <DatabaseBackup className="mt-0.5 h-5 w-5 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+        <DatabaseBackup
+          className="mt-0.5 h-5 w-5 shrink-0 text-accent"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
         <div>
           <h2 className="text-headline-md text-text-primary">Sao lưu & Khôi phục dữ liệu</h2>
           <p className="mt-0.5 text-xs text-text-secondary">
-            Xuất lịch sử check-in sang CSV (UTF-8 BOM chuẩn Microsoft Excel) hoặc sao lưu toàn bộ thói
-            quen và lịch sử sang JSON để khôi phục bất kỳ lúc nào.
+            Xuất lịch sử check-in sang CSV (UTF-8 BOM chuẩn Microsoft Excel) hoặc sao lưu toàn bộ
+            thói quen và lịch sử sang JSON để khôi phục bất kỳ lúc nào.
           </p>
         </div>
       </div>
@@ -226,7 +234,11 @@ export function DataPortabilityControls({ variant }: DataPortabilityControlsProp
           role="status"
           className="flex items-start gap-2 rounded-xl border border-accent/25 bg-accent-soft/60 px-3 py-2.5 text-xs text-text-primary"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
+          <CheckCircle2
+            className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
           <span>{formatImportSummary(lastImportResult)}</span>
         </div>
       )}

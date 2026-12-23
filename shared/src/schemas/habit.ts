@@ -128,7 +128,10 @@ export const createHabitSchema = z
         });
       }
     }
-    if (data.frequencyType === 'weekly_target' && (data.weeklyTarget === null || data.weeklyTarget === undefined)) {
+    if (
+      data.frequencyType === 'weekly_target' &&
+      (data.weeklyTarget === null || data.weeklyTarget === undefined)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['weeklyTarget'],
@@ -232,10 +235,7 @@ export interface StreakFreezeQuotaDto {
 }
 
 export type StreakFreezeBlockedReason =
-  | 'NO_MISSED_DAY'
-  | 'QUOTA_EXCEEDED'
-  | 'HABIT_ARCHIVED'
-  | null;
+  'NO_MISSED_DAY' | 'QUOTA_EXCEEDED' | 'HABIT_ARCHIVED' | null;
 
 export interface HabitStreakFreezeInfoDto {
   quota: StreakFreezeQuotaDto;

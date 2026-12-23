@@ -1,16 +1,8 @@
 import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type {
-  HabitWithStreakDto,
-  TodayResponseDto,
-  UpsertLogResponseDto,
-} from '@oruva/shared';
+import type { HabitWithStreakDto, TodayResponseDto, UpsertLogResponseDto } from '@oruva/shared';
 import { createApp } from '../app.js';
-import type {
-  AuthRepository,
-  StoredSession,
-  StoredUser,
-} from '../repositories/authRepository.js';
+import type { AuthRepository, StoredSession, StoredUser } from '../repositories/authRepository.js';
 import type {
   HabitRepository,
   StoredHabit,
@@ -913,7 +905,9 @@ describe('Habits CRUD & Today Check-in API (Slice 2 + Slice 3)', () => {
       body: JSON.stringify({ value: 3 }),
     });
     expect(overLogRes.status).toBe(200);
-    expect(((await overLogRes.json()) as { log: { completed: boolean } }).log.completed).toBe(false);
+    expect(((await overLogRes.json()) as { log: { completed: boolean } }).log.completed).toBe(
+      false,
+    );
 
     // Check-in 2 ngày cho weeklyHabit trong tuần của 2026-12-04 -> weeklyProgress = 2/3
     await app.request(`/api/v1/habits/${weeklyHabit.id}/logs/2026-12-01`, {

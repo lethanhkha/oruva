@@ -6,7 +6,11 @@ import {
   type StreakFreezeBlockedReason,
   type StreakFreezeQuotaDto,
 } from '@oruva/shared';
-import type { StoredHabit, StoredHabitLog, StoredStreakFreeze } from '../repositories/habitRepository.js';
+import type {
+  StoredHabit,
+  StoredHabitLog,
+  StoredStreakFreeze,
+} from '../repositories/habitRepository.js';
 
 export function buildStreakFreezeQuota(
   todayDate: string,
@@ -31,9 +35,7 @@ export function buildHabitStreakFreezeInfo(params: {
 }): HabitStreakFreezeInfoDto {
   const { habit, logs, freezes, todayDate, usedThisMonth } = params;
   const quota = buildStreakFreezeQuota(todayDate, usedThisMonth);
-  const frozenDates = freezes
-    .map((f) => f.freezeDate)
-    .sort((a, b) => b.localeCompare(a));
+  const frozenDates = freezes.map((f) => f.freezeDate).sort((a, b) => b.localeCompare(a));
 
   if (habit.isArchived) {
     return {
@@ -55,12 +57,10 @@ export function buildHabitStreakFreezeInfo(params: {
 
   let projectedStreak: number | null = null;
   if (eligibleDate) {
-    projectedStreak = calculateSmartStreak(
-      habit.scheduleDays,
-      logs,
-      todayDate,
-      [...frozenDates, eligibleDate],
-    ).current;
+    projectedStreak = calculateSmartStreak(habit.scheduleDays, logs, todayDate, [
+      ...frozenDates,
+      eligibleDate,
+    ]).current;
   }
 
   let blockedReason: StreakFreezeBlockedReason = null;

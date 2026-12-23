@@ -78,9 +78,7 @@ export function SettingsPage() {
       showToast({ tone: 'success', message: 'Đã lưu múi giờ mới.' });
     } catch (error) {
       const msg =
-        error instanceof ApiError
-          ? error.message
-          : 'Không thể cập nhật múi giờ. Vui lòng thử lại.';
+        error instanceof ApiError ? error.message : 'Không thể cập nhật múi giờ. Vui lòng thử lại.';
       showToast({ tone: 'error', message: msg });
     }
   };
@@ -92,9 +90,7 @@ export function SettingsPage() {
       showToast({ tone: 'success', message: 'Đã lưu chế độ giao diện vào tài khoản.' });
     } catch (error) {
       const msg =
-        error instanceof ApiError
-          ? error.message
-          : 'Không thể đồng bộ giao diện lên máy chủ.';
+        error instanceof ApiError ? error.message : 'Không thể đồng bộ giao diện lên máy chủ.';
       showToast({ tone: 'error', message: msg });
     }
   };
@@ -251,7 +247,11 @@ export function SettingsPage() {
                   <User className="h-4 w-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
                   <span>Hồ sơ cá nhân & Đổi mật khẩu</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-text-muted" strokeWidth={1.75} aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 text-text-muted"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               </Link>
 
               <Link
@@ -262,7 +262,11 @@ export function SettingsPage() {
                   <BookOpen className="h-4 w-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
                   <span>Hướng dẫn sử dụng Oruva</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-text-muted" strokeWidth={1.75} aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 text-text-muted"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               </Link>
             </div>
           </Card>
@@ -280,11 +284,7 @@ export function SettingsPage() {
                 : 'Cài Oruva lên màn hình chính để mở nhanh 1 chạm, hỗ trợ ngoại tuyến và nhận thông báo đẩy mượt mà hơn.'}
             </p>
             {canInstall && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void promptInstall()}
-              >
+              <Button variant="secondary" size="sm" onClick={() => void promptInstall()}>
                 <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>Cài đặt Oruva lên thiết bị</span>
               </Button>

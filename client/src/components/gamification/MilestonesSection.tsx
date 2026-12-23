@@ -73,9 +73,7 @@ function MilestoneCard({ item }: { item: MilestoneDto }) {
     <div
       className={cn(
         'flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-colors',
-        item.unlocked
-          ? 'border-accent/35 bg-accent-soft/25'
-          : 'border-border-subtle bg-surface',
+        item.unlocked ? 'border-accent/35 bg-accent-soft/25' : 'border-border-subtle bg-surface',
       )}
     >
       <div className="flex items-start gap-3">
@@ -284,7 +282,11 @@ export function MilestonesSection({ layout = 'wide' }: MilestonesSectionProps) {
             {data.milestones.nextMilestone ? (
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-text-secondary">
                 <span className="inline-flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-accent" strokeWidth={1.85} aria-hidden="true" />
+                  <Sparkles
+                    className="h-3.5 w-3.5 text-accent"
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
                   <span>
                     Sắp mở khóa:{' '}
                     <strong className="font-semibold text-text-primary">
@@ -294,7 +296,8 @@ export function MilestonesSection({ layout = 'wide' }: MilestonesSectionProps) {
                 </span>
                 <span className="font-stat font-medium text-text-muted">
                   {data.milestones.nextMilestone.current}/{data.milestones.nextMilestone.target}{' '}
-                  {data.milestones.nextMilestone.unitLabel} ({data.milestones.nextMilestone.progress}%)
+                  {data.milestones.nextMilestone.unitLabel} (
+                  {data.milestones.nextMilestone.progress}%)
                 </span>
               </div>
             ) : (

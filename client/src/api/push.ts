@@ -1,9 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-  PushStatusResponseDto,
-  PushTestResponseDto,
-  SubscribePushInput,
-} from '@oruva/shared';
+import type { PushStatusResponseDto, PushTestResponseDto, SubscribePushInput } from '@oruva/shared';
 import { apiFetch } from './http';
 
 export const PUSH_STATUS_QUERY_KEY = ['push', 'status'] as const;

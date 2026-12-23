@@ -5,12 +5,7 @@ export class ApiError extends Error {
   public readonly code: string;
   public readonly details?: Record<string, string[]>;
 
-  constructor(
-    status: number,
-    code: string,
-    message: string,
-    details?: Record<string, string[]>,
-  ) {
+  constructor(status: number, code: string, message: string, details?: Record<string, string[]>) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
@@ -33,7 +28,11 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
       credentials: 'include',
     });
   } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng.');
+    throw new ApiError(
+      0,
+      'NETWORK_ERROR',
+      'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng.',
+    );
   }
 
   const contentType = response.headers.get('content-type') ?? '';

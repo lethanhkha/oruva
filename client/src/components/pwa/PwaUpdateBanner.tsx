@@ -3,8 +3,9 @@ import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui';
 
 export function PwaUpdateBanner() {
-  const [waitingRegistration, setWaitingRegistration] =
-    useState<ServiceWorkerRegistration | null>(null);
+  const [waitingRegistration, setWaitingRegistration] = useState<ServiceWorkerRegistration | null>(
+    null,
+  );
   const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
@@ -32,7 +33,9 @@ export function PwaUpdateBanner() {
       window.location.reload();
     };
 
-    navigator.serviceWorker?.addEventListener('controllerchange', onControllerChange, { once: true });
+    navigator.serviceWorker?.addEventListener('controllerchange', onControllerChange, {
+      once: true,
+    });
     waitingRegistration.waiting?.postMessage({ type: 'SKIP_WAITING' });
 
     window.setTimeout(() => {

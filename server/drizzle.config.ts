@@ -6,7 +6,8 @@ export default defineConfig({
   out: './drizzle',
   dialect: 'postgresql',
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? 'postgresql://oruva:oruva_dev_password@localhost:5432/oruva_db',
+    url:
+      process.env.DATABASE_URL ?? 'postgresql://oruva:oruva_dev_password@localhost:5432/oruva_db',
   },
   strict: true,
   verbose: true,

@@ -173,8 +173,7 @@ export function createHabitService(options: HabitServiceOptions = {}) {
         stepValue,
         scheduleDays: input.scheduleDays,
         frequencyType: input.frequencyType ?? 'specific_days',
-        weeklyTarget:
-          input.frequencyType === 'weekly_target' ? (input.weeklyTarget ?? 3) : null,
+        weeklyTarget: input.frequencyType === 'weekly_target' ? (input.weeklyTarget ?? 3) : null,
         goalDirection: input.goalDirection ?? 'at_least',
         category: input.category ?? 'general',
         timeOfDay: input.timeOfDay,

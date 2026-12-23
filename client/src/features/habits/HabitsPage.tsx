@@ -187,9 +187,7 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
               onClick={() => setTab('active')}
               className={cn(
                 'relative inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors',
-                tab === 'active'
-                  ? 'text-accent-on'
-                  : 'text-text-secondary hover:text-text-primary',
+                tab === 'active' ? 'text-accent-on' : 'text-text-secondary hover:text-text-primary',
               )}
             >
               {tab === 'active' && (
@@ -312,9 +310,7 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent">
                 <CalendarDays className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
               </div>
-              <h2 className="text-headline-md mt-4 text-text-primary">
-                Bạn chưa có thói quen nào
-              </h2>
+              <h2 className="text-headline-md mt-4 text-text-primary">Bạn chưa có thói quen nào</h2>
               <p className="mt-1.5 max-w-md text-sm text-text-secondary">
                 Bắt đầu nhẹ nhàng với một trong 3 gợi ý phổ biến dưới đây chỉ bằng 1 chạm, hoặc tự
                 tạo thói quen theo nhịp sống riêng của bạn.
@@ -408,8 +404,10 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
       )}
 
       {/* 4. Populated List (3 columns on wide Desktop) */}
-      {!currentQuery.isPending && !currentQuery.isError && habits.length > 0 && (
-        filteredHabits.length === 0 ? (
+      {!currentQuery.isPending &&
+        !currentQuery.isError &&
+        habits.length > 0 &&
+        (filteredHabits.length === 0 ? (
           <Card className="px-6 py-10 text-center">
             <p className="text-sm font-medium text-text-primary">
               Không tìm thấy thói quen nào khớp với bộ lọc hiện tại.
@@ -427,205 +425,230 @@ export function HabitsPage({ onOpenCreateModal, onEditHabit }: HabitsPageProps) 
             </Button>
           </Card>
         ) : (
-        <motion.div
-          key={`${tab}-${selectedCategory}`}
-          variants={STAGGER_CONTAINER}
-          initial="hidden"
-          animate="visible"
-          className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
-        >
-          {filteredHabits.map((habit, index) => {
-            const colorMeta = HABIT_COLOR_META[habit.colorToken];
-            const Icon = HABIT_ICON_MAP[habit.iconName].icon;
-            const timeMeta = HABIT_TIME_OF_DAY_META[habit.timeOfDay];
-            const TimeIcon = timeMeta.icon;
-            const unitSuffix = habit.unit ? ` ${habit.unit}` : '';
-            const canDragReorder = tab === 'active' && !isFiltered && habits.length > 1;
+          <motion.div
+            key={`${tab}-${selectedCategory}`}
+            variants={STAGGER_CONTAINER}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+          >
+            {filteredHabits.map((habit, index) => {
+              const colorMeta = HABIT_COLOR_META[habit.colorToken];
+              const Icon = HABIT_ICON_MAP[habit.iconName].icon;
+              const timeMeta = HABIT_TIME_OF_DAY_META[habit.timeOfDay];
+              const TimeIcon = timeMeta.icon;
+              const unitSuffix = habit.unit ? ` ${habit.unit}` : '';
+              const canDragReorder = tab === 'active' && !isFiltered && habits.length > 1;
 
-            return (
-              <motion.div
-                key={habit.id}
-                variants={STAGGER_ITEM}
-                draggable={canDragReorder}
-                onDragStart={() => setDraggedHabitId(habit.id)}
-                onDragOver={(e) => {
-                  if (!canDragReorder) return;
-                  e.preventDefault();
-                  if (dragOverHabitId !== habit.id) setDragOverHabitId(habit.id);
-                }}
-                onDragLeave={() => {
-                  if (dragOverHabitId === habit.id) setDragOverHabitId(null);
-                }}
-                onDrop={(e) => {
-                  if (!canDragReorder) return;
-                  e.preventDefault();
-                  void handleDropReorder(habit.id);
-                }}
-                onDragEnd={() => {
-                  setDraggedHabitId(null);
-                  setDragOverHabitId(null);
-                }}
-                className={cn(
-                  draggedHabitId === habit.id && 'opacity-50',
-                  dragOverHabitId === habit.id && 'ring-2 ring-accent rounded-2xl',
-                )}
-              >
-                <Card interactive className="flex h-full flex-col justify-between gap-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    {canDragReorder && (
-                      <span
-                        title="Kéo thả để sắp xếp thứ tự"
-                        className="mt-2.5 hidden cursor-grab text-text-muted sm:inline-flex"
-                      >
-                        <GripVertical className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                      </span>
-                    )}
-                    <span
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-                      style={{ backgroundColor: colorMeta.softBg, color: colorMeta.cssVar }}
-                    >
-                      <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-                    </span>
+              return (
+                <motion.div
+                  key={habit.id}
+                  variants={STAGGER_ITEM}
+                  draggable={canDragReorder}
+                  onDragStart={() => setDraggedHabitId(habit.id)}
+                  onDragOver={(e) => {
+                    if (!canDragReorder) return;
+                    e.preventDefault();
+                    if (dragOverHabitId !== habit.id) setDragOverHabitId(habit.id);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverHabitId === habit.id) setDragOverHabitId(null);
+                  }}
+                  onDrop={(e) => {
+                    if (!canDragReorder) return;
+                    e.preventDefault();
+                    void handleDropReorder(habit.id);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedHabitId(null);
+                    setDragOverHabitId(null);
+                  }}
+                  className={cn(
+                    draggedHabitId === habit.id && 'opacity-50',
+                    dragOverHabitId === habit.id && 'ring-2 ring-accent rounded-2xl',
+                  )}
+                >
+                  <Card interactive className="flex h-full flex-col justify-between gap-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-3">
+                        {canDragReorder && (
+                          <span
+                            title="Kéo thả để sắp xếp thứ tự"
+                            className="mt-2.5 hidden cursor-grab text-text-muted sm:inline-flex"
+                          >
+                            <GripVertical
+                              className="h-4 w-4"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          </span>
+                        )}
+                        <span
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                          style={{ backgroundColor: colorMeta.softBg, color: colorMeta.cssVar }}
+                        >
+                          <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                        </span>
 
-                    <div className="min-w-0">
+                        <div className="min-w-0">
+                          <Link
+                            to={`/habits/${habit.id}`}
+                            className="block truncate text-base font-semibold text-text-primary transition-colors hover:text-accent"
+                          >
+                            {habit.name}
+                          </Link>
+                          {habit.description && (
+                            <p className="mt-0.5 line-clamp-2 text-xs text-text-secondary">
+                              {habit.description}
+                            </p>
+                          )}
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-text-secondary">
+                              {habit.frequencyType === 'weekly_target' && habit.weeklyTarget
+                                ? `${habit.weeklyTarget} ngày/tuần`
+                                : formatScheduleLabel(habit.scheduleDays)}
+                            </span>
+                            <span className="font-stat rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-text-secondary">
+                              {habit.type === 'measurable'
+                                ? `${habit.goalDirection === 'at_most' ? '≤ ' : ''}${formatViNumber(habit.targetValue)}${unitSuffix} (mỗi lần +${formatViNumber(habit.stepValue)})`
+                                : 'Đánh dấu xong'}
+                            </span>
+                            {habit.category && habit.category !== 'general' && (
+                              <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-text-secondary">
+                                {HABIT_CATEGORY_META[habit.category].label}
+                              </span>
+                            )}
+                            {habit.timeOfDay !== 'anytime' && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 font-medium text-accent">
+                                <TimeIcon
+                                  className="h-3 w-3"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                                <span>{timeMeta.shortLabel}</span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {habit.streak.current > 0 && (
+                        <span className="font-stat inline-flex shrink-0 items-center gap-1 rounded-full bg-streak-soft px-2.5 py-1 text-xs font-medium text-streak">
+                          <Flame className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          {habit.streak.current} ngày
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-3">
                       <Link
                         to={`/habits/${habit.id}`}
-                        className="block truncate text-base font-semibold text-text-primary transition-colors hover:text-accent"
+                        className="font-stat inline-flex items-center gap-1.5 text-xs text-text-muted transition-colors hover:text-accent"
                       >
-                        {habit.name}
+                        <BarChart3 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Kỷ lục: {habit.streak.longest} ngày</span>
                       </Link>
-                      {habit.description && (
-                        <p className="mt-0.5 line-clamp-2 text-xs text-text-secondary">
-                          {habit.description}
-                        </p>
-                      )}
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-text-secondary">
-                          {habit.frequencyType === 'weekly_target' && habit.weeklyTarget
-                            ? `${habit.weeklyTarget} ngày/tuần`
-                            : formatScheduleLabel(habit.scheduleDays)}
-                        </span>
-                        <span className="font-stat rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-text-secondary">
-                          {habit.type === 'measurable'
-                            ? `${habit.goalDirection === 'at_most' ? '≤ ' : ''}${formatViNumber(habit.targetValue)}${unitSuffix} (mỗi lần +${formatViNumber(habit.stepValue)})`
-                            : 'Đánh dấu xong'}
-                        </span>
-                        {habit.category && habit.category !== 'general' && (
-                          <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-text-secondary">
-                            {HABIT_CATEGORY_META[habit.category].label}
-                          </span>
-                        )}
-                        {habit.timeOfDay !== 'anytime' && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 font-medium text-accent">
-                            <TimeIcon className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                            <span>{timeMeta.shortLabel}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
 
-                  {habit.streak.current > 0 && (
-                    <span className="font-stat inline-flex shrink-0 items-center gap-1 rounded-full bg-streak-soft px-2.5 py-1 text-xs font-medium text-streak">
-                      <Flame className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      {habit.streak.current} ngày
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-3">
-                  <Link
-                    to={`/habits/${habit.id}`}
-                    className="font-stat inline-flex items-center gap-1.5 text-xs text-text-muted transition-colors hover:text-accent"
-                  >
-                    <BarChart3 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Kỷ lục: {habit.streak.longest} ngày</span>
-                  </Link>
-
-                  <div className="flex items-center gap-1">
-                    {tab === 'active' ? (
-                      <>
-                        {canDragReorder && (
+                      <div className="flex items-center gap-1">
+                        {tab === 'active' ? (
                           <>
+                            {canDragReorder && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => void handleMoveHabit(index, -1)}
+                                  disabled={index === 0 || reorderMutation.isPending}
+                                  aria-label={`Đưa ${habit.name} lên trên`}
+                                  title="Đưa lên trên"
+                                  className="h-8 w-8 text-text-muted hover:text-text-primary"
+                                >
+                                  <ArrowUp
+                                    className="h-3.5 w-3.5"
+                                    strokeWidth={1.75}
+                                    aria-hidden="true"
+                                  />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => void handleMoveHabit(index, 1)}
+                                  disabled={
+                                    index === habits.length - 1 || reorderMutation.isPending
+                                  }
+                                  aria-label={`Đưa ${habit.name} xuống dưới`}
+                                  title="Đưa xuống dưới"
+                                  className="h-8 w-8 text-text-muted hover:text-text-primary"
+                                >
+                                  <ArrowDown
+                                    className="h-3.5 w-3.5"
+                                    strokeWidth={1.75}
+                                    aria-hidden="true"
+                                  />
+                                </Button>
+                              </>
+                            )}
                             <Button
                               variant="ghost"
-                              size="icon"
-                              onClick={() => void handleMoveHabit(index, -1)}
-                              disabled={index === 0 || reorderMutation.isPending}
-                              aria-label={`Đưa ${habit.name} lên trên`}
-                              title="Đưa lên trên"
-                              className="h-8 w-8 text-text-muted hover:text-text-primary"
+                              size="sm"
+                              onClick={() => onEditHabit(habit)}
+                              aria-label={`Sửa ${habit.name}`}
                             >
-                              <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <Pencil
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Sửa</span>
                             </Button>
                             <Button
                               variant="ghost"
-                              size="icon"
-                              onClick={() => void handleMoveHabit(index, 1)}
-                              disabled={index === habits.length - 1 || reorderMutation.isPending}
-                              aria-label={`Đưa ${habit.name} xuống dưới`}
-                              title="Đưa xuống dưới"
-                              className="h-8 w-8 text-text-muted hover:text-text-primary"
+                              size="sm"
+                              onClick={() => void handleToggleArchive(habit, true)}
+                              disabled={archiveMutation.isPending}
+                              aria-label={`Lưu trữ ${habit.name}`}
                             >
-                              <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <Archive
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Lưu trữ</span>
                             </Button>
                           </>
+                        ) : (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => void handleToggleArchive(habit, false)}
+                            disabled={archiveMutation.isPending}
+                          >
+                            <ArchiveRestore
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>Khôi phục</span>
+                          </Button>
                         )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onEditHabit(habit)}
-                          aria-label={`Sửa ${habit.name}`}
-                        >
-                          <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>Sửa</span>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => void handleToggleArchive(habit, true)}
-                          disabled={archiveMutation.isPending}
-                          aria-label={`Lưu trữ ${habit.name}`}
-                        >
-                          <Archive className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>Lưu trữ</span>
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => void handleToggleArchive(habit, false)}
-                        disabled={archiveMutation.isPending}
-                      >
-                        <ArchiveRestore
-                          className="h-3.5 w-3.5"
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                        <span>Khôi phục</span>
-                      </Button>
-                    )}
 
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setDeletingHabit(habit)}
-                      aria-label={`Xóa vĩnh viễn ${habit.name}`}
-                      className="text-text-muted hover:bg-danger-soft hover:text-danger"
-                    >
-                      <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    </Button>
-                  </div>
-                </div>
-                </Card>
-              </motion.div>
-            );
-          })}
-        </motion.div>
-        )
-      )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeletingHabit(habit)}
+                          aria-label={`Xóa vĩnh viễn ${habit.name}`}
+                          className="text-text-muted hover:bg-danger-soft hover:text-danger"
+                        >
+                          <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        ))}
 
       {/* Permanent Delete Confirmation Modal */}
       <Modal

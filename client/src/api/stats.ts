@@ -80,7 +80,10 @@ export function useHabitStats(habitId: string | undefined, months = 6) {
   });
 }
 
-function parseDownloadFilename(contentDisposition: string | null, format: StatsExportFormat): string {
+function parseDownloadFilename(
+  contentDisposition: string | null,
+  format: StatsExportFormat,
+): string {
   if (contentDisposition) {
     const match = /filename="?([^";\r\n]+)"?/i.exec(contentDisposition);
     if (match?.[1]) {
@@ -90,7 +93,9 @@ function parseDownloadFilename(contentDisposition: string | null, format: StatsE
   return `oruva-export.${format}`;
 }
 
-export async function downloadStatsExport(format: StatsExportFormat): Promise<{ filename: string }> {
+export async function downloadStatsExport(
+  format: StatsExportFormat,
+): Promise<{ filename: string }> {
   let response: Response;
   try {
     response = await fetch(`/api/v1/stats/export?format=${encodeURIComponent(format)}`, {
@@ -98,7 +103,11 @@ export async function downloadStatsExport(format: StatsExportFormat): Promise<{ 
       credentials: 'include',
     });
   } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng.');
+    throw new ApiError(
+      0,
+      'NETWORK_ERROR',
+      'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng.',
+    );
   }
 
   if (!response.ok) {

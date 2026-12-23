@@ -43,9 +43,18 @@ export type AiCoachActionDto = z.infer<typeof aiCoachActionSchema>;
 export const aiCoachSuggestionSchema = z.object({
   title: z.string().trim().min(1).max(140),
   detail: z.string().trim().min(1).max(400),
-  habitName: z.string().trim().max(80).nullable().optional().transform((v) => v ?? null),
+  habitName: z
+    .string()
+    .trim()
+    .max(80)
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
   priority: aiCoachPrioritySchema.default('medium'),
-  action: aiCoachActionSchema.nullable().optional().transform((v) => v ?? null),
+  action: aiCoachActionSchema
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
 });
 export type AiCoachSuggestionDto = z.infer<typeof aiCoachSuggestionSchema>;
 

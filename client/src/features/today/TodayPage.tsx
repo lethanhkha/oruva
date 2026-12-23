@@ -189,7 +189,10 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
   const isViewingToday = selectedDate === todayDate;
 
   const handleUpdateValue = (habitId: string, nextValue: number) => {
-    const allItems = [...(todayQuery.data?.scheduledHabits ?? []), ...(todayQuery.data?.otherHabits ?? [])];
+    const allItems = [
+      ...(todayQuery.data?.scheduledHabits ?? []),
+      ...(todayQuery.data?.otherHabits ?? []),
+    ];
     const targetItem = allItems.find((item) => item.habit.id === habitId);
     const previousValue = targetItem?.log.value ?? 0;
     const targetDateForUndo = selectedDate;
@@ -464,80 +467,83 @@ export function TodayPage({ onOpenCreateModal, onEditHabit }: TodayPageProps) {
           {data && data.totalActiveHabits > 0 && (
             <>
               {/* CẦN LÀM */}
-              {todoHabits.length > 0 && (() => {
-                const hasTimeOfDayGroups = todoHabits.some(
-                  (item) => item.habit.timeOfDay !== 'anytime',
-                );
+              {todoHabits.length > 0 &&
+                (() => {
+                  const hasTimeOfDayGroups = todoHabits.some(
+                    (item) => item.habit.timeOfDay !== 'anytime',
+                  );
 
-                if (!hasTimeOfDayGroups) {
+                  if (!hasTimeOfDayGroups) {
+                    return (
+                      <div className="space-y-2.5">
+                        <h2 className="text-label-sm text-text-secondary">
+                          Cần làm · {todoHabits.length}
+                        </h2>
+                        <div className="space-y-2.5">
+                          <AnimatePresence initial={false}>
+                            {todoHabits.map((item) => (
+                              <TodayHabitCard
+                                key={item.habit.id}
+                                item={item}
+                                onUpdateValue={handleUpdateValue}
+                                onUpdateNote={(id, nextNote) =>
+                                  handleUpdateNote(id, item.log.value, nextNote)
+                                }
+                                onEditHabit={onEditHabit}
+                              />
+                            ))}
+                          </AnimatePresence>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
-                    <div className="space-y-2.5">
+                    <div className="space-y-4">
                       <h2 className="text-label-sm text-text-secondary">
                         Cần làm · {todoHabits.length}
                       </h2>
-                      <div className="space-y-2.5">
-                        <AnimatePresence initial={false}>
-                          {todoHabits.map((item) => (
-                            <TodayHabitCard
-                              key={item.habit.id}
-                              item={item}
-                              onUpdateValue={handleUpdateValue}
-                              onUpdateNote={(id, nextNote) =>
-                                handleUpdateNote(id, item.log.value, nextNote)
-                              }
-                              onEditHabit={onEditHabit}
-                            />
-                          ))}
-                        </AnimatePresence>
-                      </div>
+                      {TIME_OF_DAY_ORDER.map((slot) => {
+                        const groupItems = todoHabits.filter(
+                          (item) => item.habit.timeOfDay === slot,
+                        );
+                        if (groupItems.length === 0) return null;
+                        const slotMeta = HABIT_TIME_OF_DAY_META[slot];
+                        const SlotIcon = slotMeta.icon;
+
+                        return (
+                          <div key={slot} className="space-y-2">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
+                              <SlotIcon
+                                className="h-3.5 w-3.5 text-accent"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {slotMeta.label} · {groupItems.length}
+                              </span>
+                            </div>
+                            <div className="space-y-2.5">
+                              <AnimatePresence initial={false}>
+                                {groupItems.map((item) => (
+                                  <TodayHabitCard
+                                    key={item.habit.id}
+                                    item={item}
+                                    onUpdateValue={handleUpdateValue}
+                                    onUpdateNote={(id, nextNote) =>
+                                      handleUpdateNote(id, item.log.value, nextNote)
+                                    }
+                                    onEditHabit={onEditHabit}
+                                  />
+                                ))}
+                              </AnimatePresence>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   );
-                }
-
-                return (
-                  <div className="space-y-4">
-                    <h2 className="text-label-sm text-text-secondary">
-                      Cần làm · {todoHabits.length}
-                    </h2>
-                    {TIME_OF_DAY_ORDER.map((slot) => {
-                      const groupItems = todoHabits.filter((item) => item.habit.timeOfDay === slot);
-                      if (groupItems.length === 0) return null;
-                      const slotMeta = HABIT_TIME_OF_DAY_META[slot];
-                      const SlotIcon = slotMeta.icon;
-
-                      return (
-                        <div key={slot} className="space-y-2">
-                          <div className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
-                            <SlotIcon
-                              className="h-3.5 w-3.5 text-accent"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>
-                              {slotMeta.label} · {groupItems.length}
-                            </span>
-                          </div>
-                          <div className="space-y-2.5">
-                            <AnimatePresence initial={false}>
-                              {groupItems.map((item) => (
-                                <TodayHabitCard
-                                  key={item.habit.id}
-                                  item={item}
-                                  onUpdateValue={handleUpdateValue}
-                                  onUpdateNote={(id, nextNote) =>
-                                    handleUpdateNote(id, item.log.value, nextNote)
-                                  }
-                                  onEditHabit={onEditHabit}
-                                />
-                              ))}
-                            </AnimatePresence>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
+                })()}
 
               {/* Scheduled empty on this specific weekday */}
               {data.scheduledHabits.length === 0 && (

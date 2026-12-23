@@ -86,7 +86,11 @@ export function OfflineSyncBadge({
         compact && 'px-2 py-1 text-[11px]',
       )}
     >
-      <WifiOff className="h-3.5 w-3.5 shrink-0 text-text-muted" strokeWidth={2} aria-hidden="true" />
+      <WifiOff
+        className="h-3.5 w-3.5 shrink-0 text-text-muted"
+        strokeWidth={2}
+        aria-hidden="true"
+      />
       <span>Ngoại tuyến</span>
     </span>
   );

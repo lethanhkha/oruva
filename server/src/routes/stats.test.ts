@@ -10,11 +10,7 @@ import type {
   StatsOverviewResponseDto,
 } from '@oruva/shared';
 import { createApp } from '../app.js';
-import type {
-  AuthRepository,
-  StoredSession,
-  StoredUser,
-} from '../repositories/authRepository.js';
+import type { AuthRepository, StoredSession, StoredUser } from '../repositories/authRepository.js';
 import type {
   HabitRepository,
   StoredHabit,
@@ -660,7 +656,9 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
     expect(Array.from(csvBuffer.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
     const csvText = new TextDecoder('utf-8', { ignoreBOM: true }).decode(csvBuffer);
     expect(csvText.startsWith('\uFEFF')).toBe(true);
-    expect(csvText).toContain('Ngày,Tên thói quen,Loại,Buổi,Giá trị,Mục tiêu,Đơn vị,Hoàn thành,Ghi chú,Trạng thái thói quen');
+    expect(csvText).toContain(
+      'Ngày,Tên thói quen,Loại,Buổi,Giá trị,Mục tiêu,Đơn vị,Hoàn thành,Ghi chú,Trạng thái thói quen',
+    );
     // Kiểm tra escape RFC 4180 cho dấu phẩy và ngoặc kép
     expect(csvText).toContain('"Đọc sách, viết ""nhật ký"""');
     expect(csvText).toContain('"Chương 1, ""rất hay"""');
@@ -823,7 +821,14 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
     const habit = ((await createRes.json()) as { habit: HabitWithStreakDto }).habit;
 
     // Check-in 06, 07, 08, 09, 10 — bỏ lỡ 11/12 — check-in lại 12/12
-    for (const date of ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-12']) {
+    for (const date of [
+      '2026-12-06',
+      '2026-12-07',
+      '2026-12-08',
+      '2026-12-09',
+      '2026-12-10',
+      '2026-12-12',
+    ]) {
       await app.request(`/api/v1/habits/${habit.id}/logs/${date}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Cookie: cookie },
@@ -1080,7 +1085,11 @@ describe('Stats & Heatmap API (/api/v1/stats)', () => {
     const hRes = await app.request('/api/v1/habits', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Host: 'oruva.test', Cookie: cookieA },
-      body: JSON.stringify({ name: 'Đọc sách', type: 'boolean', scheduleDays: [1, 2, 3, 4, 5, 6, 7] }),
+      body: JSON.stringify({
+        name: 'Đọc sách',
+        type: 'boolean',
+        scheduleDays: [1, 2, 3, 4, 5, 6, 7],
+      }),
     });
     const habit = ((await hRes.json()) as { habit: HabitWithStreakDto }).habit;
     await app.request(`/api/v1/habits/${habit.id}/logs/2026-12-10`, {

@@ -189,8 +189,7 @@ export function evaluateMilestones(rawMetrics: MilestoneMetrics): MilestonesEval
 
   const unlockedCount = items.filter((item) => item.unlocked).length;
   const totalCount = items.length;
-  const completionPercentage =
-    totalCount > 0 ? Math.round((unlockedCount / totalCount) * 100) : 0;
+  const completionPercentage = totalCount > 0 ? Math.round((unlockedCount / totalCount) * 100) : 0;
 
   const lockedItems = items.filter((item) => !item.unlocked);
   const nextMilestone =

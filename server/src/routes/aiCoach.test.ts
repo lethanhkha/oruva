@@ -2,15 +2,8 @@ import crypto from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { AiCoachReportDto, HabitWithStreakDto } from '@oruva/shared';
 import { createApp } from '../app.js';
-import type {
-  AiCoachRepository,
-  StoredAiCoachReport,
-} from '../repositories/aiCoachRepository.js';
-import type {
-  AuthRepository,
-  StoredSession,
-  StoredUser,
-} from '../repositories/authRepository.js';
+import type { AiCoachRepository, StoredAiCoachReport } from '../repositories/aiCoachRepository.js';
+import type { AuthRepository, StoredSession, StoredUser } from '../repositories/authRepository.js';
 import type {
   HabitRepository,
   StoredHabit,
@@ -200,7 +193,11 @@ function createInMemoryHabitRepository(nowFn: () => Date = () => new Date()): Ha
     async setHabitArchived(userId, habitId, archived) {
       const existing = habitsMap.get(habitId);
       if (!existing || existing.userId !== userId) return null;
-      const updated = { ...existing, isArchived: archived, archivedAt: archived ? new Date() : null };
+      const updated = {
+        ...existing,
+        isArchived: archived,
+        archivedAt: archived ? new Date() : null,
+      };
       habitsMap.set(habitId, updated);
       return updated;
     },
@@ -213,9 +210,7 @@ function createInMemoryHabitRepository(nowFn: () => Date = () => new Date()): Ha
     async reorderHabits() {},
     async findLogsByHabitIds(userId, habitIds) {
       const set = new Set(habitIds);
-      return Array.from(logsMap.values()).filter(
-        (l) => l.userId === userId && set.has(l.habitId),
-      );
+      return Array.from(logsMap.values()).filter((l) => l.userId === userId && set.has(l.habitId));
     },
     async findLogsByHabitId(userId, habitId) {
       return Array.from(logsMap.values()).filter(
@@ -419,7 +414,8 @@ describe('Oruva AI Habit Coach API (Đợt 9)', () => {
     const mockAi = vi.fn<AiClientFn>(async () =>
       JSON.stringify({
         headline: 'Buổi sáng bứt phá — tối ưu lại nhịp buổi tối',
-        summary: 'Thiền buổi sáng đạt 100%, trong khi Đọc sách buổi tối cần chuyển lên khung sớm hơn.',
+        summary:
+          'Thiền buổi sáng đạt 100%, trong khi Đọc sách buổi tối cần chuyển lên khung sớm hơn.',
         highlights: ['Thiền buổi sáng duy trì liên tiếp 14 ngày không nghỉ.'],
         dropoffPatterns: ['Buổi tối dễ hụt năng lượng sau 22h.'],
         suggestions: [

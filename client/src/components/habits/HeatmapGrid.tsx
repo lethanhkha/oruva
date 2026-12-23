@@ -133,10 +133,7 @@ export function HeatmapGrid({
 
           {/* Weekday labels + Responsive Week Columns */}
           <div className="flex items-stretch gap-2">
-            <div
-              className="grid w-6 shrink-0 grid-rows-7 gap-1 sm:gap-1.5"
-              aria-hidden="true"
-            >
+            <div className="grid w-6 shrink-0 grid-rows-7 gap-1 sm:gap-1.5" aria-hidden="true">
               {WEEKDAY_ROW_LABELS.map((label, idx) => (
                 <span
                   key={idx}
@@ -148,20 +145,14 @@ export function HeatmapGrid({
             </div>
 
             <div
-              className={cn(
-                'grid flex-1',
-                compact ? 'gap-1.5' : 'gap-1 sm:gap-1.5',
-              )}
+              className={cn('grid flex-1', compact ? 'gap-1.5' : 'gap-1 sm:gap-1.5')}
               style={{ gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))` }}
               onMouseLeave={() => setActiveCell(null)}
             >
               {weeks.map((weekCol, colIdx) => (
                 <div
                   key={colIdx}
-                  className={cn(
-                    'grid grid-rows-7',
-                    compact ? 'gap-1.5' : 'gap-1 sm:gap-1.5',
-                  )}
+                  className={cn('grid grid-rows-7', compact ? 'gap-1.5' : 'gap-1 sm:gap-1.5')}
                 >
                   {weekCol.map((cell, rowIdx) => {
                     if (!cell) {

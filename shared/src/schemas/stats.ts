@@ -205,7 +205,14 @@ export const exportedHabitSchema = z.object({
     .max(1_000_000, 'Bước tăng quá lớn'),
   scheduleDays: scheduleDaysSchema.default([1, 2, 3, 4, 5, 6, 7]),
   frequencyType: habitFrequencyTypeSchema.default('specific_days'),
-  weeklyTarget: z.number().int().min(1).max(7).nullable().optional().transform((val) => val ?? null),
+  weeklyTarget: z
+    .number()
+    .int()
+    .min(1)
+    .max(7)
+    .nullable()
+    .optional()
+    .transform((val) => val ?? null),
   goalDirection: habitGoalDirectionSchema.default('at_least'),
   category: habitCategorySchema.default('general'),
   timeOfDay: habitTimeOfDaySchema.default('anytime'),

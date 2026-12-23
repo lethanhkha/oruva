@@ -10,11 +10,7 @@ import type {
 } from '@oruva/shared';
 import { ApiError, apiFetch } from './http';
 import { STATS_QUERY_KEY } from './stats';
-import {
-  isOfflineOrNetworkError,
-  offlineQueue,
-  type OfflineQueueItem,
-} from '@/lib/offlineQueue';
+import { isOfflineOrNetworkError, offlineQueue, type OfflineQueueItem } from '@/lib/offlineQueue';
 
 export const HABITS_QUERY_KEY = ['habits'] as const;
 export const TODAY_QUERY_KEY = ['today'] as const;
@@ -212,8 +208,7 @@ function applyOptimisticItemUpdate(
 }
 
 export type UpsertLogMutationResult =
-  | { queued: false; data: UpsertLogResponseDto }
-  | { queued: true; item: OfflineQueueItem };
+  { queued: false; data: UpsertLogResponseDto } | { queued: true; item: OfflineQueueItem };
 
 export function useUpsertHabitLog(options?: {
   onRollbackError?: (error: ApiError, variables: UpsertLogVariables) => void;
@@ -401,25 +396,23 @@ export function useReorderHabits() {
 export function useActivateStreakFreeze() {
   const queryClient = useQueryClient();
 
-  return useMutation<
-    ActivateStreakFreezeResponseDto,
-    ApiError,
-    { habitId: string; date?: string }
-  >({
-    mutationFn: ({ habitId, date }) =>
-      apiFetch<ActivateStreakFreezeResponseDto>(
-        `/api/v1/habits/${encodeURIComponent(habitId)}/streak-freeze`,
-        {
-          method: 'POST',
-          body: JSON.stringify(date ? { date } : {}),
-        },
-      ),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY }),
-      ]);
+  return useMutation<ActivateStreakFreezeResponseDto, ApiError, { habitId: string; date?: string }>(
+    {
+      mutationFn: ({ habitId, date }) =>
+        apiFetch<ActivateStreakFreezeResponseDto>(
+          `/api/v1/habits/${encodeURIComponent(habitId)}/streak-freeze`,
+          {
+            method: 'POST',
+            body: JSON.stringify(date ? { date } : {}),
+          },
+        ),
+      onSuccess: async () => {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY }),
+          queryClient.invalidateQueries({ queryKey: TODAY_QUERY_KEY }),
+          queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY }),
+        ]);
+      },
     },
-  });
+  );
 }

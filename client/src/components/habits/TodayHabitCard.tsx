@@ -348,10 +348,7 @@ export function TodayHabitCard({
             </p>
 
             {editingNumber ? (
-              <form
-                onSubmit={handleDirectNumberSubmit}
-                className="mt-1 flex items-center gap-1.5"
-              >
+              <form onSubmit={handleDirectNumberSubmit} className="mt-1 flex items-center gap-1.5">
                 <input
                   type="number"
                   inputMode="decimal"

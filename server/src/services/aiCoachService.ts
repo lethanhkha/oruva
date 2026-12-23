@@ -396,7 +396,8 @@ export function createAiCoachService(options: AiCoachServiceOptions = {}) {
   const primaryKey = (options.aiApiKey ?? '').trim();
   if (primaryKey) {
     providers.push({
-      baseUrl: (options.aiBaseUrl ?? 'https://api.cerebras.ai/v1').trim() || 'https://api.cerebras.ai/v1',
+      baseUrl:
+        (options.aiBaseUrl ?? 'https://api.cerebras.ai/v1').trim() || 'https://api.cerebras.ai/v1',
       apiKey: primaryKey,
       model: (options.aiModel ?? 'qwen-3.8-27b').trim() || 'qwen-3.8-27b',
     });
@@ -481,10 +482,16 @@ export function createAiCoachService(options: AiCoachServiceOptions = {}) {
         const habitLogs = logsByHabit.get(habit.id) ?? [];
         const effectiveStartDate = getHabitEffectiveStartDate(habit, habitLogs, timezone);
         const frozenDates = freezesByHabit.get(habit.id) ?? [];
-        const streak = calculateSmartStreak(habit.scheduleDays, habitLogs, reportDate, frozenDates, {
-          frequencyType: habit.frequencyType,
-          weeklyTarget: habit.weeklyTarget,
-        });
+        const streak = calculateSmartStreak(
+          habit.scheduleDays,
+          habitLogs,
+          reportDate,
+          frozenDates,
+          {
+            frequencyType: habit.frequencyType,
+            weeklyTarget: habit.weeklyTarget,
+          },
+        );
 
         let habitScheduled = 0;
         let habitCompletedScheduled = 0;

@@ -142,12 +142,7 @@ export function ShareProgressButton({
   };
 
   return (
-    <Button
-      variant="secondary"
-      size="sm"
-      onClick={handleExportCard}
-      loading={exporting}
-    >
+    <Button variant="secondary" size="sm" onClick={handleExportCard} loading={exporting}>
       <Share2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
       <span>Chia sẻ thành tích</span>
     </Button>

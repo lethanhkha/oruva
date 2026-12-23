@@ -84,7 +84,11 @@ export function calculateSmartStreak(
 
   const frozenSet = frozenDates instanceof Set ? frozenDates : new Set(frozenDates);
 
-  if (options.frequencyType === 'weekly_target' && options.weeklyTarget && options.weeklyTarget >= 1) {
+  if (
+    options.frequencyType === 'weekly_target' &&
+    options.weeklyTarget &&
+    options.weeklyTarget >= 1
+  ) {
     const target = options.weeklyTarget;
     const weekCountMap = new Map<string, number>();
     for (const dateStr of completedDates) {

@@ -64,10 +64,7 @@ export function Modal({
             event.preventDefault();
             last.focus();
           }
-        } else if (
-          document.activeElement === last ||
-          !container.contains(document.activeElement)
-        ) {
+        } else if (document.activeElement === last || !container.contains(document.activeElement)) {
           event.preventDefault();
           first.focus();
         }

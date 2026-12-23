@@ -159,7 +159,10 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
 
       try {
         await updateHabit.mutateAsync({ id: editingHabit.id, data: check.data });
-        showToast({ tone: 'success', message: `Đã cập nhật "${check.data.name ?? editingHabit.name}".` });
+        showToast({
+          tone: 'success',
+          message: `Đã cập nhật "${check.data.name ?? editingHabit.name}".`,
+        });
         onClose();
       } catch (err) {
         if (err instanceof ApiError) {
@@ -379,7 +382,8 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
                 value={targetValue}
                 onChange={(e) => {
                   setTargetValue(e.target.value);
-                  if (errors.targetValue) setErrors((prev) => ({ ...prev, targetValue: undefined }));
+                  if (errors.targetValue)
+                    setErrors((prev) => ({ ...prev, targetValue: undefined }));
                 }}
                 error={errors.targetValue}
                 className="font-stat"
@@ -583,9 +587,7 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
 
         {/* Time of Day */}
         <div className="space-y-2">
-          <span className="block text-sm font-medium text-text-primary">
-            Khung giờ trong ngày
-          </span>
+          <span className="block text-sm font-medium text-text-primary">Khung giờ trong ngày</span>
           <div
             role="radiogroup"
             aria-label="Khung giờ trong ngày"
@@ -609,7 +611,11 @@ export function HabitFormModal({ open, onClose, editingHabit = null }: HabitForm
                       : 'border-border-subtle bg-surface text-text-secondary hover:border-border-hover hover:text-text-primary',
                   )}
                 >
-                  <SlotIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <SlotIcon
+                    className="h-3.5 w-3.5 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                   <span>{meta.shortLabel}</span>
                 </button>
               );

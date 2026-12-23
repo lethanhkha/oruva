@@ -19,12 +19,7 @@ import {
   Sun,
   Sunrise,
 } from 'lucide-react';
-import type {
-  HabitCategory,
-  HabitColorToken,
-  HabitIconName,
-  HabitTimeOfDay,
-} from '@oruva/shared';
+import type { HabitCategory, HabitColorToken, HabitIconName, HabitTimeOfDay } from '@oruva/shared';
 
 export const HABIT_COLOR_META: Record<
   HabitColorToken,
@@ -153,15 +148,7 @@ export function formatVietnameseFullDate(dateStr: string): string {
   const [year, month, day] = dateStr.split('-').map(Number);
   const utcDate = new Date(Date.UTC(year!, month! - 1, day!));
   const weekdayIdx = utcDate.getUTCDay();
-  const weekdayMap = [
-    'Chủ Nhật',
-    'Thứ Hai',
-    'Thứ Ba',
-    'Thứ Tư',
-    'Thứ Năm',
-    'Thứ Sáu',
-    'Thứ Bảy',
-  ];
+  const weekdayMap = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   return `${weekdayMap[weekdayIdx]}, ${day} Tháng ${month}`;
 }
 

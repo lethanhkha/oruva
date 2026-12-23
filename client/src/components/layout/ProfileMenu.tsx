@@ -141,7 +141,11 @@ export function ProfileMenu({ compact = false }: ProfileMenuProps) {
             {/* Thành tích nhanh */}
             <div className="grid grid-cols-2 gap-2 border-b border-border-subtle bg-surface-muted/50 px-3.5 py-2.5">
               <div className="flex items-center gap-2">
-                <Flame className="h-4 w-4 shrink-0 text-streak" strokeWidth={1.75} aria-hidden="true" />
+                <Flame
+                  className="h-4 w-4 shrink-0 text-streak"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
                 <div className="min-w-0">
                   <p className="font-stat text-xs font-bold text-text-primary">
                     {longestStreak} ngày
@@ -170,7 +174,11 @@ export function ProfileMenu({ compact = false }: ProfileMenuProps) {
                 onClick={handleOpenProfile}
                 className="flex min-h-[40px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-text-primary transition-colors hover:bg-surface-muted"
               >
-                <User className="h-4 w-4 text-text-secondary" strokeWidth={1.75} aria-hidden="true" />
+                <User
+                  className="h-4 w-4 text-text-secondary"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
                 <span>Hồ sơ cá nhân</span>
               </button>
 

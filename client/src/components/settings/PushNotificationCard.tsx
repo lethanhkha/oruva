@@ -51,9 +51,7 @@ export function PushNotificationCard() {
   }, [browserSupported]);
 
   const status = statusQuery.data;
-  const isDeviceSubscribed = Boolean(
-    localEndpoint && status?.endpoints.includes(localEndpoint),
-  );
+  const isDeviceSubscribed = Boolean(localEndpoint && status?.endpoints.includes(localEndpoint));
 
   const handleEnablePush = async () => {
     if (!browserSupported || !status?.configured || !status.vapidPublicKey) return;
@@ -157,8 +155,7 @@ export function PushNotificationCard() {
         });
       }
     } catch (error) {
-      const msg =
-        error instanceof ApiError ? error.message : 'Không thể gửi thông báo thử nghiệm.';
+      const msg = error instanceof ApiError ? error.message : 'Không thể gửi thông báo thử nghiệm.';
       showToast({ tone: 'error', message: msg });
     }
   };
@@ -209,9 +206,8 @@ export function PushNotificationCard() {
         </p>
       ) : status && !status.configured ? (
         <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-amber-700 dark:text-amber-300">
-          Máy chủ chưa cấu hình khóa <code>VAPID_PUBLIC_KEY</code> /{' '}
-          <code>VAPID_PRIVATE_KEY</code>. Bổ sung cặp khóa VAPID vào tệp môi trường để kích hoạt
-          thông báo đẩy.
+          Máy chủ chưa cấu hình khóa <code>VAPID_PUBLIC_KEY</code> / <code>VAPID_PRIVATE_KEY</code>.
+          Bổ sung cặp khóa VAPID vào tệp môi trường để kích hoạt thông báo đẩy.
         </p>
       ) : (
         <div className="space-y-3">

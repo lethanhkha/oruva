@@ -20,10 +20,7 @@ import { useAiCoachReport, useRefreshAiCoach } from '@/api/stats';
 import { Button, Card, Skeleton, Tooltip, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 
-const PRIORITY_STYLES: Record<
-  AiCoachPriority,
-  { label: string; badgeClass: string }
-> = {
+const PRIORITY_STYLES: Record<AiCoachPriority, { label: string; badgeClass: string }> = {
   high: {
     label: 'Ưu tiên cao',
     badgeClass: 'bg-danger-soft text-danger',
@@ -217,13 +214,20 @@ export function AiHabitCoachCard() {
           </div>
 
           {/* Diagnostic Strip: Strongest / Weakest Weekday & Time of Day */}
-          {(data.strongestWeekday || data.weakestWeekday || data.strongestTimeOfDay || data.weakestTimeOfDay) && (
+          {(data.strongestWeekday ||
+            data.weakestWeekday ||
+            data.strongestTimeOfDay ||
+            data.weakestTimeOfDay) && (
             <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
               {data.strongestWeekday && (
                 <div className="rounded-xl border border-border-subtle bg-surface p-3">
                   <div className="flex items-center justify-between text-[11px] font-medium text-text-muted">
                     <span>Thứ mạnh nhất</span>
-                    <TrendingUp className="h-3.5 w-3.5 text-accent" strokeWidth={2} aria-hidden="true" />
+                    <TrendingUp
+                      className="h-3.5 w-3.5 text-accent"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </div>
                   <p className="font-stat mt-1 text-base font-semibold text-text-primary">
                     {data.strongestWeekday.label}{' '}
@@ -238,7 +242,11 @@ export function AiHabitCoachCard() {
                 <div className="rounded-xl border border-border-subtle bg-surface p-3">
                   <div className="flex items-center justify-between text-[11px] font-medium text-text-muted">
                     <span>Thứ hay bỏ lỡ</span>
-                    <TrendingDown className="h-3.5 w-3.5 text-danger" strokeWidth={2} aria-hidden="true" />
+                    <TrendingDown
+                      className="h-3.5 w-3.5 text-danger"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </div>
                   <p className="font-stat mt-1 text-base font-semibold text-text-primary">
                     {data.weakestWeekday.label}{' '}
@@ -253,7 +261,11 @@ export function AiHabitCoachCard() {
                 <div className="rounded-xl border border-border-subtle bg-surface p-3">
                   <div className="flex items-center justify-between text-[11px] font-medium text-text-muted">
                     <span>Buổi hiệu quả nhất</span>
-                    <CalendarClock className="h-3.5 w-3.5 text-accent" strokeWidth={2} aria-hidden="true" />
+                    <CalendarClock
+                      className="h-3.5 w-3.5 text-accent"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </div>
                   <p className="mt-1 truncate text-sm font-semibold text-text-primary">
                     {data.strongestTimeOfDay.label}{' '}
@@ -268,7 +280,11 @@ export function AiHabitCoachCard() {
                 <div className="rounded-xl border border-border-subtle bg-surface p-3">
                   <div className="flex items-center justify-between text-[11px] font-medium text-text-muted">
                     <span>Buổi dễ rớt nhịp</span>
-                    <CalendarClock className="h-3.5 w-3.5 text-amber-500" strokeWidth={2} aria-hidden="true" />
+                    <CalendarClock
+                      className="h-3.5 w-3.5 text-amber-500"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </div>
                   <p className="mt-1 truncate text-sm font-semibold text-text-primary">
                     {data.weakestTimeOfDay.label}{' '}
@@ -288,13 +304,20 @@ export function AiHabitCoachCard() {
               {data.highlights.length > 0 && (
                 <div className="space-y-2 rounded-xl border border-border-subtle bg-surface p-3.5">
                   <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-text-secondary uppercase">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-accent" strokeWidth={2} aria-hidden="true" />
+                    <CheckCircle2
+                      className="h-3.5 w-3.5 text-accent"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                     <span>Điểm sáng nổi bật</span>
                   </h3>
                   <ul className="space-y-1.5 text-xs leading-relaxed text-text-secondary">
                     {data.highlights.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-2">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                        <span
+                          className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                          aria-hidden="true"
+                        />
                         <span>{item}</span>
                       </li>
                     ))}
@@ -305,7 +328,11 @@ export function AiHabitCoachCard() {
               {data.dropoffPatterns.length > 0 && (
                 <div className="space-y-2 rounded-xl border border-border-subtle bg-surface p-3.5">
                   <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-text-secondary uppercase">
-                    <AlertTriangle className="h-3.5 w-3.5 text-amber-500" strokeWidth={2} aria-hidden="true" />
+                    <AlertTriangle
+                      className="h-3.5 w-3.5 text-amber-500"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                     <span>Điểm rơi cần chú ý</span>
                   </h3>
                   <ul className="space-y-1.5 text-xs leading-relaxed text-text-secondary">

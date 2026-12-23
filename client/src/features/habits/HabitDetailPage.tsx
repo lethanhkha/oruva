@@ -226,7 +226,11 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
                       )}
                       {data.habit.reminderTime && (
                         <span className="font-stat inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-1 font-medium text-text-secondary">
-                          <Bell className="h-3 w-3 text-accent" strokeWidth={2} aria-hidden="true" />
+                          <Bell
+                            className="h-3 w-3 text-accent"
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
                           Nhắc lúc {data.habit.reminderTime}
                         </span>
                       )}
@@ -274,18 +278,14 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
 
             <Card className="space-y-2">
               <div className="flex items-center justify-between text-text-secondary">
-                <span className="text-xs font-semibold tracking-wide uppercase">
-                  Tỷ lệ 30 ngày
-                </span>
+                <span className="text-xs font-semibold tracking-wide uppercase">Tỷ lệ 30 ngày</span>
                 <CalendarCheck2
                   className="h-4 w-4 text-accent"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
               </div>
-              <p className="text-stat-lg font-stat text-text-primary">
-                {data.completionRate30d}%
-              </p>
+              <p className="text-stat-lg font-stat text-text-primary">{data.completionRate30d}%</p>
               <p className="text-xs text-text-muted">
                 <span className="font-stat">
                   {data.completedDays30d} / {data.scheduledDays30d}
@@ -368,8 +368,8 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
                 ) : data.streakFreeze.blockedReason === 'QUOTA_EXCEEDED' ? (
                   <p className="text-xs text-danger">
                     Bạn đã dùng hết {data.streakFreeze.quota.monthlyLimit}/
-                    {data.streakFreeze.quota.monthlyLimit} lượt Lá chắn trong tháng này. Lượt mới
-                    sẽ được cấp lại vào đầu tháng sau.
+                    {data.streakFreeze.quota.monthlyLimit} lượt Lá chắn trong tháng này. Lượt mới sẽ
+                    được cấp lại vào đầu tháng sau.
                   </p>
                 ) : data.streakFreeze.blockedReason === 'HABIT_ARCHIVED' ? (
                   <p className="text-xs text-text-muted">
@@ -417,9 +417,7 @@ export function HabitDetailPage({ onEditHabit }: HabitDetailPageProps) {
           <Card className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <h2 className="text-headline-md text-text-primary">
-                  Bản đồ nhiệt riêng — 6 tháng
-                </h2>
+                <h2 className="text-headline-md text-text-primary">Bản đồ nhiệt riêng — 6 tháng</h2>
                 <p className="mt-0.5 text-xs text-text-secondary">
                   {data.totalCompletedDays > 0
                     ? 'Theo dõi lịch sử hoàn thành và tiến độ từng ngày của thói quen này'

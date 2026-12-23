@@ -2,11 +2,7 @@ import crypto from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { PushStatusResponseDto, PushTestResponseDto } from '@oruva/shared';
 import { createApp } from '../app.js';
-import type {
-  AuthRepository,
-  StoredSession,
-  StoredUser,
-} from '../repositories/authRepository.js';
+import type { AuthRepository, StoredSession, StoredUser } from '../repositories/authRepository.js';
 import type {
   PushRepository,
   ReminderHabitCandidate,

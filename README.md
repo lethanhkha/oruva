@@ -21,7 +21,7 @@ Oruva là ứng dụng quản lý thói quen cá nhân (Personal Habit Tracker) 
 - **Gamification — Hệ thống Huy hiệu & Cột mốc:**
   - 11 huy hiệu theo 4 hạng (`Đồng / Bạc / Vàng / Kim cương`) cho chuỗi kỷ lục (`7 / 21 / 30 / 100` ngày), tổng lượt check-in (`10 / 50 / 100 / 365`) và ngày đạt 100% (`1 / 7 / 30`), trưng bày kèm thanh tiến độ trên `/profile` và `/insights`.
 - **Offline-First Queue (IndexedDB):**
-  - Khi mất mạng, các thao tác check-in và ghi chú được lưu vào **IndexedDB** (`oruva-offline-db`) kèm timestamp và `X-Idempotency-Key`, giữ nguyên Optimistic UI và hiển thị badge *"Đang chờ đồng bộ (N)"* trên `AppShell`.
+  - Khi mất mạng, các thao tác check-in và ghi chú được lưu vào **IndexedDB** (`oruva-offline-db`) kèm timestamp và `X-Idempotency-Key`, giữ nguyên Optimistic UI và hiển thị badge _"Đang chờ đồng bộ (N)"_ trên `AppShell`.
   - Tự động xả hàng đợi tuần tự lên máy chủ ngay khi có mạng trở lại.
 - **Web Push Notification theo múi giờ:**
   - Đặt giờ nhắc (`HH:mm`) cho từng thói quen và bật/tắt thông báo đẩy tại `/settings`.
@@ -39,14 +39,14 @@ Oruva là ứng dụng quản lý thói quen cá nhân (Personal Habit Tracker) 
 
 ## Kiến trúc & Công nghệ
 
-| Tầng | Công nghệ |
-| :--- | :--- |
-| **Monorepo** | npm workspaces (`shared/`, `server/`, `client/`) |
+| Tầng         | Công nghệ                                                                                             |
+| :----------- | :---------------------------------------------------------------------------------------------------- |
+| **Monorepo** | npm workspaces (`shared/`, `server/`, `client/`)                                                      |
 | **Frontend** | React 19, Vite 6, TypeScript, Tailwind CSS v4, TanStack Query v5, `motion`, `lucide-react`, IndexedDB |
-| **Backend** | Hono (`@hono/node-server`), Zod, `bcryptjs`, Drizzle ORM, `web-push` (VAPID), Gemini REST API |
-| **Database** | PostgreSQL 16 (`oruva_db` — 7 bảng, Drizzle migrations `0000` → `0006`) |
-| **Kiểm thử** | Vitest (Unit + API Integration — 9 file / 43 test cases), Playwright (E2E) |
-| **Đóng gói** | Docker Multi-stage (`node:22-alpine`), Caddy 2 Reverse Proxy + Auto-SSL |
+| **Backend**  | Hono (`@hono/node-server`), Zod, `bcryptjs`, Drizzle ORM, `web-push` (VAPID), Gemini REST API         |
+| **Database** | PostgreSQL 16 (`oruva_db` — 7 bảng, Drizzle migrations `0000` → `0006`)                               |
+| **Kiểm thử** | Vitest (Unit + API Integration — 9 file / 43 test cases), Playwright (E2E)                            |
+| **Đóng gói** | Docker Multi-stage (`node:22-alpine`), Caddy 2 Reverse Proxy + Auto-SSL                               |
 
 ---
 
@@ -69,6 +69,7 @@ Oruva/
 ## Chạy môi trường phát triển (Local)
 
 ### 1. Yêu cầu tiên quyết
+
 - Node.js 22+ và npm 10+
 - Docker (hoặc PostgreSQL 16 local đang chạy ở cổng `5432`)
 
@@ -97,16 +98,16 @@ Truy cập `http://localhost:5173` trên trình duyệt.
 
 ## Các lệnh thường dùng
 
-| Lệnh | Mô tả |
-| :--- | :--- |
-| `npm run dev` | Chạy song song server và client ở chế độ dev |
-| `npm run build` | Build production cho `shared`, `server` và `client` |
-| `npm run typecheck` | Kiểm tra kiểu TypeScript trên cả 3 workspace |
-| `npm run lint` | Kiểm tra ESLint toàn bộ dự án |
-| `npm run format:check` | Kiểm tra định dạng Prettier |
-| `npm test` | Chạy toàn bộ Unit & Integration test bằng Vitest |
-| `npm run db:generate` | Sinh file SQL migration mới từ Drizzle schema |
-| `npm run db:migrate` | Áp dụng migration vào PostgreSQL |
+| Lệnh                   | Mô tả                                               |
+| :--------------------- | :-------------------------------------------------- |
+| `npm run dev`          | Chạy song song server và client ở chế độ dev        |
+| `npm run build`        | Build production cho `shared`, `server` và `client` |
+| `npm run typecheck`    | Kiểm tra kiểu TypeScript trên cả 3 workspace        |
+| `npm run lint`         | Kiểm tra ESLint toàn bộ dự án                       |
+| `npm run format:check` | Kiểm tra định dạng Prettier                         |
+| `npm test`             | Chạy toàn bộ Unit & Integration test bằng Vitest    |
+| `npm run db:generate`  | Sinh file SQL migration mới từ Drizzle schema       |
+| `npm run db:migrate`   | Áp dụng migration vào PostgreSQL                    |
 
 ---
 
