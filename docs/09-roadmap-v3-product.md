@@ -12,7 +12,7 @@
 | **Phase 1** | **Độ chính xác dữ liệu, Bảo mật & Ổn định nền tảng** | P0 | `[x]` |
 | **Phase 2** | **Luồng Tài khoản (Resend + Google OAuth + Xóa tài khoản), Landing Page & Legal** | P0 | `[x]` |
 | **Phase 3** | **Chiều sâu Habit Science, Actionable AI & True Offline-First PWA** | P1 | `[x]` |
-| **Phase 4** | **Observability, Kiểm thử E2E & GitHub Actions CI/CD** | P1/P2 | `[ ]` |
+| **Phase 4** | **Observability, Kiểm thử E2E & GitHub Actions CI/CD** | P1/P2 | `[x]` |
 
 ---
 
@@ -61,7 +61,7 @@
   - `[x]` Cài `@playwright/test`, thêm script `npm run test:e2e` trong `package.json` và tạo `playwright.config.ts`.
   - `[x]` Viết `tests/e2e/core-flows.spec.ts` phủ 5 luồng: (1) Landing → Đăng ký → Onboarding 3 bước, (2) Flexible Habits (`boolean`, `weekly_target`, `at_most`) → Check-in + Undo Toast, (3) Tìm kiếm/lọc/lưu trữ trên `/habits`, (4) Heatmap + AI Coach + Export + Share PNG trên `/insights`, (5) Đổi theme `/settings` + `/profile` + đăng xuất/đăng nhập lại.
 - **Ngày 3 — Thứ Tư, 23/12/2026 (Hoàn thiện CI/CD & Chốt v3.0):**
-  - `[ ]` Chuẩn hóa format toàn repo (`npm run format`) và bật gate `npm run format:check` trong `.github/workflows/ci-cd.yml`.
-  - `[ ]` Thêm tùy chọn chạy E2E thủ công (`workflow_dispatch`), nâng cấp `actions/checkout` & `actions/setup-node` hết cảnh báo Node 20 deprecation.
-  - `[ ]` Mở rộng post-deploy smoke test kiểm tra HTTP 200 cho `/`, `/api/v1/health`, `/manifest.webmanifest` và `/sw.js`.
-  - `[ ]` Chạy full kiểm thử (`typecheck`, `lint`, `format:check`, `test`, `test:e2e`, `build`), deploy production và đánh dấu `[x]` Phase 4.
+  - `[x]` Chuẩn hóa format toàn repo (`npm run format`) và bật gate `npm run format:check` trong `.github/workflows/ci-cd.yml`.
+  - `[x]` Thêm tùy chọn chạy E2E thủ công (`workflow_dispatch`), nâng cấp `actions/checkout` & `actions/setup-node` hết cảnh báo Node 20 deprecation.
+  - `[x]` Mở rộng post-deploy smoke test kiểm tra HTTP 200 cho `/`, `/api/v1/health`, `/manifest.webmanifest` và `/sw.js`.
+  - `[x]` Chạy full kiểm thử (`typecheck`, `lint`, `format:check`, `test`, `test:e2e`, `build`), deploy production và đánh dấu `[x]` Phase 4.

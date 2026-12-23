@@ -4,3 +4,5 @@ coverage/
 server/drizzle/
 package-lock.json
 docs/
+playwright-report/
+test-results/

@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: oruva-local-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: oruva
+      POSTGRES_PASSWORD: oruva_dev_password
+      POSTGRES_DB: oruva_db
+    ports:
+      - '5432:5432'
+    volumes:
+      - oruva_local_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U oruva -d oruva_db']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  oruva:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: oruva-local-web
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '3100:3100'
+    environment:
+      NODE_ENV: production
+      PORT: 3100
+      DATABASE_URL: postgresql://oruva:oruva_dev_password@postgres:5432/oruva_db
+      APP_URL: http://localhost:3100
+      SESSION_COOKIE_NAME: oruva_session
+      SESSION_TTL_DAYS: 30
+
+volumes:
+  oruva_local_pg_data:
