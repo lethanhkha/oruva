@@ -9,7 +9,7 @@
 
 ## 1. Quyết Định Công Nghệ — ADR (Architecture Decision Records)
 
-Hạ tầng mục tiêu là **VPS ZCloudViet Cloud Nano** (`180.93.102.228`): **1 vCPU, 1 GB RAM** (còn trống ~369 MiB + 3.5 GB Swap), **20 GB Disk** (trống ~5.0 GB), đã có sẵn **Docker + Caddy 2 + Shared PostgreSQL 16 (`infra-postgres`) + Shared Redis 7 (`infra-redis`)** trên mạng Docker `web_net`.
+Hạ tầng mục tiêu là **VPS Linux** (`<VPS_IP>`): **1 vCPU, 1–2 GB RAM**, đã có sẵn **Docker + Caddy 2 + Shared PostgreSQL 16 (`infra-postgres`)** trên mạng Docker `web_net`.
 
 | Hạng mục | Công nghệ chọn | Lý do chọn | Đánh đổi (Trade-offs) |
 | :--- | :--- | :--- | :--- |
@@ -27,14 +27,14 @@ Hạ tầng mục tiêu là **VPS ZCloudViet Cloud Nano** (`180.93.102.228`): **
 
 ## 2. Kiến Trúc Tổng Thể & Luồng Dữ Liệu
 
-### 2.1. Sơ đồ triển khai trên VPS ZCloudViet
+### 2.1. Sơ đồ triển khai trên VPS Linux
 ```mermaid
 flowchart TB
     subgraph Internet["Người dùng (PC & Mobile PWA)"]
         Browser["Trình duyệt / PWA<br/>https://oruva.lethanhkha.id.vn"]
     end
 
-    subgraph VPS["VPS ZCloudViet 180.93.102.228 (Docker web_net)"]
+    subgraph VPS["VPS Linux (Docker web_net)"]
         Caddy["infra-caddy<br/>Reverse Proxy + Auto-SSL Let's Encrypt"]
         
         subgraph OruvaContainer["app-oruva-web (:3100 · Node 22 Alpine · ~60 MiB RAM)"]
@@ -235,10 +235,10 @@ Mã trạng thái HTTP chuẩn: `200 OK`, `201 Created`, `400 Bad Request`, `401
 
 ---
 
-## 6. Cấu Trúc Thư Mục Mã Nguồn (`t:\Website\Oruva`)
+## 6. Cấu Trúc Thư Mục Mã Nguồn (`Oruva/`)
 
 ```text
-t:\Website\Oruva/
+Oruva/
 ├── docs/                          # Nguồn chân lý (PRD, Architecture, DESIGN.md, Plan, QA, Ops)
 ├── shared/                        # Code dùng chung cho cả Client & Server
 │   └── src/
@@ -274,18 +274,18 @@ t:\Website\Oruva/
 
 ---
 
-## 7. Phương Án Tích Hợp Lên VPS ZCloudViet (Chuẩn bị cho Pha 7)
+## 7. Phương Án Tích Hợp Lên VPS (Lưu trữ thiết kế ban đầu)
 
-1. **Database:** Tạo user `oruva_user` và database `oruva_db` ngay trong container `infra-postgres` hiện có (0 container DB mới).
+1. **Database:** Tạo user và database `oruva_db` ngay trong container `infra-postgres` hiện có (0 container DB mới).
 2. **Docker Compose (`/opt/apps/docker-compose.yml`):**
-   - Thêm service `oruva-web` (`container_name: app-oruva-web`, `restart: unless-stopped`, `mem_limit: 192m`, mạng `web_net`, đọc `/opt/apps/oruva-web/.env`).
+   - Service `oruva-web` (`image: ghcr.io/lethanhkha/oruva:latest`, `restart: unless-stopped`, `mem_limit: 192m`, mạng `web_net`, đọc `/opt/apps/oruva-web/.env`, không đặt `container_name` để hỗ trợ `docker rollout`).
 3. **Reverse Proxy (`/opt/infra/Caddyfile`):**
    ```caddy
    oruva.lethanhkha.id.vn {
-       reverse_proxy app-oruva-web:3100
+       reverse_proxy oruva-web:3100
    }
    ```
-   *(Kèm 1 bản ghi DNS A `oruva` → `180.93.102.228` trên Cloudflare).*
-4. **Deploy 1-click & Backup:**
-   - Thêm target `oruva-web` vào `T:\VPS_Backups\deploy_to_vps.ps1` để đóng gói và deploy đồng bộ như các dịch vụ khác.
-   - Bổ sung `oruva_db` vào `/opt/scripts/backup.sh` để được sao lưu tự động cùng `flux_db` và `vendora_db`.
+   *(Kèm 1 bản ghi DNS A `oruva` → `<VPS_IP>` trên Cloudflare).*
+4. **CI/CD Zero-Downtime & Backup:**
+   - Triển khai tự động qua GitHub Actions CI/CD (`.github/workflows/ci-cd.yml`) build image lên GHCR và rolling swap bằng `docker rollout`.
+   - Sao lưu `oruva_db` tự động trước mỗi lần deploy và theo lịch hằng ngày.

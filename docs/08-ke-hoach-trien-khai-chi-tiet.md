@@ -22,7 +22,7 @@
    - `30–45 phút`: Chốt/đọc đặc tả & thiết kế cho task trong ngày.
    - `2–2.5 giờ`: Code & viết test tự động (vertical slice: DB + API + UI).
    - `30 phút`: Chạy verify tự động + bạn tự test tay trên trình duyệt theo checklist.
-3. **Trên VPS 1 GB RAM (`180.93.102.228`):** Luôn backup DB (`pg_dump`) trước khi chạy migration production và chỉ build từng service một.
+3. **Trên VPS tài nguyên nhỏ:** Luôn backup DB (`pg_dump`) trước khi chạy migration production và ưu tiên build Docker image trên CI.
 
 ---
 
@@ -48,7 +48,7 @@
 
 ### D. Task Deploy Production (VPS)
 - [ ] Đã chạy backup DB trước khi áp dụng migration mới.
-- [ ] Đã chạy `deploy_to_vps.ps1 -Service <tên-service>` thành công, kiểm tra `https://<domain>/api/health` trả về `200 OK`.
+- [ ] Đã deploy thành công, kiểm tra `https://<domain>/api/health` trả về `200 OK`.
 - [ ] Kiểm tra `free -m` và `docker stats --no-stream` trên VPS vẫn trong ngưỡng an toàn.
 
 ---
@@ -123,7 +123,7 @@
 
 ### Ngày 6 — QA Tổng Thể, Deploy VPS & Đóng Gói Hồ Sơ Oruva
 - **Task 6.1:** Chạy full `npm run typecheck && npm run lint && npm test && npm run build` và cập nhật `docs/05-qa-report.md`, `docs/06-operations-maintenance.md`, `README.md`.
-- **Task 6.2:** Backup `oruva_db` trên VPS → chạy migration mới → deploy qua `T:\VPS_Backups\deploy_to_vps.ps1 -Service oruva-web`.
+- **Task 6.2:** Backup `oruva_db` trên VPS → chạy migration mới → deploy qua CI/CD GitHub Actions.
 - **Checklist bạn kiểm tra cuối Ngày 6:**
   - [ ] Mở `https://oruva.lethanhkha.id.vn` trên cả **PC** và **điện thoại thật** (cài PWA ra màn hình chính), test lại các luồng mới.
   - [ ] Xác nhận `/api/health` trả về `200 OK`, RAM VPS ổn định.
@@ -133,7 +133,7 @@
 
 ## 5. GIAI ĐOẠN 2: TIDEWAY (12 Ngày)
 
-> **Thư mục dự án:** `T:\Website\Tideway`  
+> **Thư mục dự án:** `Tideway/`  
 > **Domain mục tiêu:** `https://tideway.lethanhkha.id.vn` · **DB:** `tideway_db` trên `infra-postgres`
 
 ### Ngày 1 — Viết Lại PRD Bản Đồ Án (`docs/01-product-prd.md`)
@@ -219,7 +219,7 @@
   - [ ] Mở ở màn hình `375px` nhập thử 1 khoản chi mới: hoàn thành trong **dưới 5 giây**.
 
 ### Ngày 12 — Deploy VPS (`tideway.lethanhkha.id.vn`) & Cấu Hình Backup
-- **Task 12.1:** Tạo `tideway_db` trên `infra-postgres`, thêm `tideway-web` vào `/opt/apps/docker-compose.yml` & `Caddyfile`, cập nhật `deploy_to_vps.ps1` và `/opt/scripts/backup.sh`.
+- **Task 12.1:** Tạo `tideway_db` trên `infra-postgres`, thêm `tideway-web` vào `docker-compose.yml` & `Caddyfile`, thiết lập CI/CD và backup tự động.
 - **Task 12.2:** Deploy production, chạy thử backup `tideway_db` & viết `README.md`, `docs/05-qa-report.md`, `docs/06-operations-maintenance.md`.
 - **Checklist bạn kiểm tra cuối Ngày 12:**
   - [ ] Truy cập `https://tideway.lethanhkha.id.vn` live `200 OK`, dùng thử tạo ví/giao dịch/AI trên điện thoại thật.
@@ -230,7 +230,7 @@
 
 ## 6. GIAI ĐOẠN 3: DAYBREAK (10 Ngày)
 
-> **Thư mục dự án:** `T:\Website\Daybreak`  
+> **Thư mục dự án:** `Daybreak/`  
 > **Domain mục tiêu:** `https://daybreak.lethanhkha.id.vn` · **DB:** `daybreak_db` trên `infra-postgres`
 
 ### Ngày 1 — Viết Lại PRD Bản Đồ Án (`docs/01-product-prd.md`)
@@ -296,7 +296,7 @@
   - [ ] Toàn bộ `typecheck`, `lint`, `test`, `test:e2e`, `build` **xanh 100%**.
 
 ### Ngày 10 — Deploy VPS (`daybreak.lethanhkha.id.vn`) & Hoàn Tất Bộ 3 Đồ Án
-- **Task 10.1:** Tạo `daybreak_db` trên `infra-postgres`, thêm `daybreak-web` vào `/opt/apps/docker-compose.yml` & `Caddyfile`, cập nhật `deploy_to_vps.ps1` và `/opt/scripts/backup.sh`.
+- **Task 10.1:** Tạo `daybreak_db` trên `infra-postgres`, thêm `daybreak-web` vào `docker-compose.yml` & `Caddyfile`, thiết lập CI/CD và backup tự động.
 - **Task 10.2:** Deploy production, chạy thử backup `daybreak_db`, viết `README.md`, `docs/05-qa-report.md`, `docs/06-operations-maintenance.md`, và cập nhật Portfolio (`https://lethanhkha.id.vn`) + Notion.
 - **Checklist bạn kiểm tra cuối Ngày 10:**
   - [ ] Truy cập `https://daybreak.lethanhkha.id.vn` live `200 OK`, test AI Auto-Scheduler & Focus Timer trên bản live.
@@ -307,5 +307,5 @@
 
 ## 7. Lệnh Khởi Chạy Nhanh Khi Mở Workspace Oruva
 
-Khi bạn mở workspace `T:\Website\Oruva` để làm tiếp **Ngày 1**, chỉ cần nhắn:
+Khi bạn mở workspace `Oruva/` để làm tiếp **Ngày 1**, chỉ cần nhắn:
 > *"Đọc `docs/08-ke-hoach-trien-khai-chi-tiet.md` và bắt đầu Ngày 1 của Oruva: cập nhật `docs/07-roadmap-v1.1-v1.2.md` để tôi duyệt trước khi code Đợt 5."*
